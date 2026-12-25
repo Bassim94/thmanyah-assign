@@ -22,49 +22,122 @@ Each section is an outline, filled in as its task is built. `TBD` marks anything
 
 ### SMB/CIFS vs NFS
 
-| Criterion | SMB/CIFS | NFS |
+SMB is a file-sharing protocol native to Windows. NFS is its counterpart in the Unix world. "CIFS" strictly means the old SMB 1.0 dialect, but Linux still uses the name for its client, so `mount -t cifs` with `vers=3.1.1` is modern SMB.
+
+| Criterion | SMB 3.1.1 | NFS |
 |---|---|---|
-| Windows and Linux support | TBD | TBD |
-| Authentication and permissions | TBD | TBD |
-| Encryption | TBD | TBD |
-| Large sequential file performance | TBD | TBD |
-| Behaviour when the server disappears | TBD | TBD |
+| Windows support | Built in, client and server | Optional feature, depending on edition |
+| Linux support | `cifs-utils` client, Samba server | Built in |
+| Authentication | Per user, with a password or Kerberos | Client address and numeric user IDs by default; Kerberos for real user authentication |
+| Permissions | Windows ACLs | Unix modes and NFSv4 ACLs |
+| Encryption | Built into the protocol | Kerberos `krb5p`, or TLS on recent systems |
+| Ports | TCP 445 | TCP 2049 for NFSv4; NFSv3 needs more |
+
+**Decision: SMB in both directions.** One side is always Windows, where SMB is native. It gives per-user authentication and encryption without a Kerberos domain, and needs a single port.
+
+**Tradeoff:** encryption costs CPU, and the mount presents all files as one Linux owner and group. Between Linux hosts only, NFS would be simpler and the better choice.
 
 ### Persistent mounts
 
-- `/etc/fstab` fields and the options used: TBD
-- Boot ordering and network dependency (`_netdev`, `nofail`, automount): TBD
-- Credential storage: TBD
+| fstab option | Why it is there |
+|---|---|
+| `credentials=` | Keeps the password out of `/etc/fstab`, which every user can read |
+| `vers=3.1.1` | Refuses fallback to an older dialect |
+| `seal` | Encrypts traffic |
+| `gid=media`, `file_mode`, `dir_mode` | Limits access to one group |
+| `_netdev` | Marks the mount as dependent on the network |
+| `nofail` | A missing server does not block boot |
+| `x-systemd.automount` | Mounts on first access, and retries later if the server was down |
+
+The last option matters most. With `nofail` alone, if Windows starts after Linux the mount fails once and stays missing.
+
+The local disk is mounted by UUID because NVMe device names can change between boots.
 
 ### Filesystems for files larger than 1 TB
 
+All four filesystems support files over 1 TB. The choice therefore rests on behaviour, not on the limit.
+
 | Criterion | XFS | ext4 | NTFS | ReFS |
 |---|---|---|---|---|
-| Maximum file size | TBD | TBD | TBD | TBD |
-| Large sequential writes | TBD | TBD | TBD | TBD |
-| Integrity and repair | TBD | TBD | TBD | TBD |
-| Grow and shrink | TBD | TBD | TBD | TBD |
+| Maximum file size | 8 EiB | 16 TiB with 4 KB blocks | Depends on cluster size: 16 TB at 4 KB, 256 TB at 64 KB | 35 PB |
+| Parallel writes | Independent allocation groups | Good, but less parallel | Good | Good |
+| Integrity | Metadata checksums | Metadata checksums | Journal, no data checksums | Metadata checksums, optional for data |
+| Grow online | Yes | Yes | Yes | Yes |
+| Shrink | Not in practice | Offline only | Yes, within limits | No |
 
-**Decision and justification:** TBD
+**XFS over ext4 on Linux**
+
+- It divides the disk into allocation groups that work independently, which suits several large streams at once.
+- It creates inodes as needed, so a large volume does not reserve a fixed number up front.
+- Its file size limit is far above ext4's 16 TiB, which leaves room for growth.
+
+**Tradeoff:** XFS cannot be shrunk in practice, so volumes should start small and grow. ext4 also handles large files well and remains a sound choice for general system disks. The benefit for this workload has not been benchmarked here.
+
+**NTFS or ReFS on Windows**
+
+- **NTFS** is the default: it can boot, and supports quotas, file compression and the widest range of software.
+- **ReFS** suits dedicated data volumes. It can detect corruption, and can repair it when paired with redundant Storage Spaces. It cannot be used as an ordinary boot volume in Server 2022, and lacks some NTFS features.
+- Both use 64 KB clusters here, which reduces allocation overhead for large files and raises the NTFS limits. Small files waste more space.
+
+### Proving the size limit cheaply
+
+A sparse file has a large apparent size but only uses blocks that hold data. A 2 TB sparse image can be formatted and mounted like a disk, and a 1.1 TB file can be created inside it. This proves addressing beyond 1 TB. It does not prove performance or behaviour with 1 TB of real data.
+
+### Likely questions
+
+- **Why not SMB 1.0?** It is obsolete and insecure, and modern Windows disables it by default.
+- **What happens if Windows goes down?** Access to the share returns errors after a timeout, boot is unaffected, the mount alert fires, and the mount returns by itself.
+- **Why does the credentials file still hold plain text?** Linux needs the password at boot. Root-only permissions and a dedicated low-privilege account limit the exposure. In a domain, Kerberos would remove it.
 
 ## 2. Monitoring and Alerting
 
 *Task 01*
 
-- `df`: capacity and inode usage: TBD
-- `iostat`: throughput, latency, queue depth and utilisation: TBD
-- Detecting a stale or missing mount: TBD
-- Prometheus: scrape model, exporters and rules: TBD
-- Grafana: data source and dashboards: TBD
-- Alertmanager: grouping, routing and silencing: TBD
+| Tool | Question it answers | Limitation |
+|---|---|---|
+| `df -h`, `df -i` | How full is it, in space and inodes? | Only this moment |
+| `iostat -xz` | Is the disk slow or queueing? | First report averages since boot |
+| `iotop` | Which process is causing it? | Needs root, no history |
+| Node Exporter | Exposes the same data as metrics | Stores nothing |
+| Prometheus | Stores history and evaluates rules | Does not notify |
+| Alertmanager | Groups, silences and routes alerts | Needs a receiver to reach anyone |
+| Grafana | Dashboards | Not needed for this task, so not installed |
+
+### Reading iostat
+
+- `r_await`, `w_await`: average milliseconds per request, including time in the queue. This is what applications feel.
+- `aqu-sz`: average queue depth. When it rises together with latency, the disk cannot keep up.
+- `%util`: time with at least one request active. SSDs serve many requests in parallel, so 100% does not prove saturation.
+
+### Detecting a missing mount
+
+Disk usage alerts cannot catch this: when a mount disappears, its metrics disappear too, and a rule with no data never fires. A small script therefore reports 1 or 0 for each expected mount, checking that it is readable and of the right type. A separate alert covers the script itself going silent.
+
+### Alert rules
 
 | Alert | Condition | Duration | Severity |
 |---|---|---|---|
-| Disk nearly full | TBD | TBD | TBD |
-| Mount unavailable | TBD | TBD | TBD |
-| High disk latency | TBD | TBD | TBD |
+| `DiskUsageHigh` | 85% used or more | 5 min | Warning |
+| `DiskUsageCritical` | 95% used or more | 1 min | Critical |
+| `DiskReadLatencyHigh`, `DiskWriteLatencyHigh` | Average above 50 ms | 5 min | Warning |
+| `StorageMountDown` | Mount missing or unreadable | 2 min | Critical |
+| `StorageMountCheckStale` | No result for 5 min | 2 min | Warning |
+| `NodeExporterDown` | Scrape failing | 2 min | Critical |
 
-**Decision and justification:** TBD
+- **Durations** filter out short spikes, at the cost of a slower alert.
+- **85%** leaves time to act. On a very large volume, a fixed amount of free space or a time-to-full forecast may work better.
+- **50 ms** is a starting point well above normal SSD latency. It should be tuned against a measured baseline: TBD.
+- **Latency formula:** the increase in time spent on I/O divided by the increase in completed requests.
+
+**Tradeoff:** Prometheus runs on the host it monitors to save cost, so it goes down with that host. In production it would run separately, with an external check on Prometheus itself.
+
+### Measured results
+
+| Test | Result |
+|---|---|
+| Baseline read and write latency | TBD |
+| Latency under `fio` load | TBD |
+| Time from mount failure to alert | TBD |
 
 ## 3. Docker Networking, Secrets, Recovery and Limits
 

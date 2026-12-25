@@ -1,0 +1,7 @@
+[Unit]
+Description=Check storage mounts and write Node Exporter metrics
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/check-storage-mounts.sh /srv/media:xfs /mnt/winshare:cifs
+TimeoutStartSec=60
