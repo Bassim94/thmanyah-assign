@@ -10,6 +10,7 @@ Exit codes: 0 = in sync or updated, 1 = drift found by --check, 2 = invalid inpu
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -25,8 +26,11 @@ STATUSES = {
 BAR_WIDTH = 20
 
 
-def load_tasks(path):
-    tasks = json.loads(path.read_text(encoding="utf-8"))["tasks"]
+def load_progress(path):
+    progress = json.loads(path.read_text(encoding="utf-8"))
+    tasks, video_url = progress["tasks"], progress["demo_video_url"]
+    if video_url and not re.fullmatch(r"https://[^\s<>()]+", video_url):
+        raise ValueError("demo_video_url must be empty or an https:// address")
     if not tasks:
         raise ValueError("progress.json contains no tasks")
     for task in tasks:
@@ -35,14 +39,14 @@ def load_tasks(path):
         for item in (task, *task["subtasks"]):
             if item["status"] not in STATUSES:
                 raise ValueError(f"{item['id']}: unknown status {item['status']!r}")
-    return tasks
+    return tasks, video_url
 
 
 def count_done(subtasks):
     return sum(item["status"] == "done" for item in subtasks)
 
 
-def render(tasks):
+def render(tasks, video_url):
     subtasks = [item for task in tasks for item in task["subtasks"]]
     done, total = count_done(subtasks), len(subtasks)
     # Integer division keeps 100% reserved for fully completed work.
@@ -52,6 +56,8 @@ def render(tasks):
 
     lines = [
         f"**Overall:** `{bar}` **{percent}%** ({done} of {total} requirements done)",
+        "",
+        f"**Demo video:** {f'[Watch the demo]({video_url})' if video_url else 'TBD'}",
         "",
         "| Task | Status | Priority | Requirements done |",
         "|---|---|---|---|",
@@ -84,7 +90,7 @@ def main():
     readme = ROOT / "README.md"
     try:
         current = readme.read_text(encoding="utf-8")
-        updated = replace_block(current, render(load_tasks(ROOT / "progress.json")))
+        updated = replace_block(current, render(*load_progress(ROOT / "progress.json")))
     except KeyError as error:
         print(f"error: progress.json is missing field {error}", file=sys.stderr)
         return 2

@@ -6,6 +6,7 @@ Drafts and supporting material for the final report.
 |---|---|
 | `screenshots/` | Evidence for each task, named `<task>-<description>.png` |
 | `diagrams/` | Architecture diagrams and their source files |
+| `demo-video/` | Demo video checklist and publishing notes |
 
 ## Outline
 

@@ -64,6 +64,7 @@
   <div id="content" hidden>
     <div class="overall"><strong id="percent"></strong><span class="muted" id="total"></span></div>
     <div class="bar" id="bar" role="progressbar" aria-label="Overall completion" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+    <p>Demo video: <span id="video"></span></p>
     <h2>Requirements by status</h2>
     <div class="cards" id="cards"></div>
     <h2>Tasks</h2>
@@ -124,13 +125,22 @@ function taskCard(task) {
     body);
 }
 
-function render({ tasks }) {
+function videoLink(url) {
+  if (!url) return el("span", "muted", "TBD");
+  if (!url.startsWith("https://")) throw new Error("demo_video_url must be an https:// address.");
+  const link = el("a", "", "Watch the demo");
+  link.href = url;
+  return link;
+}
+
+function render({ tasks, demo_video_url: videoUrl }) {
   const items = tasks.flatMap((t) => t.subtasks);
   const unknown = [...tasks, ...items].find((i) => !Object.hasOwn(STATUSES, i.status));
   if (unknown) throw new Error(`Unknown status "${unknown.status}" on ${unknown.id}.`);
   const count = (status) => items.filter((i) => i.status === status).length;
   const percent = items.length ? Math.floor(count("done") * 100 / items.length) : 0;
 
+  $("video").replaceChildren(videoLink(videoUrl));
   $("percent").textContent = `${percent}%`;
   $("total").textContent = `${count("done")} of ${items.length} requirements done`;
   $("bar").setAttribute("aria-valuenow", percent);

@@ -5,7 +5,9 @@ Infrastructure and broadcast engineering assignment covering cross-platform stor
 ## Progress
 
 <!-- PROGRESS:START -->
-**Overall:** `░░░░░░░░░░░░░░░░░░░░` **0%** (0 of 43 requirements done)
+**Overall:** `░░░░░░░░░░░░░░░░░░░░` **0%** (0 of 46 requirements done)
+
+**Demo video:** TBD
 
 | Task | Status | Priority | Requirements done |
 |---|---|---|---|
@@ -15,6 +17,7 @@ Infrastructure and broadcast engineering assignment covering cross-platform stor
 | [04 - S3 Bucket Sync with Node-RED](04-s3-nodered-sync/) | ⚪ To Do | Medium | 0 / 6 |
 | [05 - Terraform and Ansible Infrastructure](05-terraform-ansible/) | ⚪ To Do | High | 0 / 7 |
 | [06 - AWS Elemental Broadcast Pipeline](06-aws-elemental-broadcast/) | ⚪ To Do | High | 0 / 8 |
+| [07 - Demo Video](report/demo-video/) | ⚪ To Do | Medium | 0 / 3 |
 <!-- PROGRESS:END -->
 
 Status lives in [`progress.json`](progress.json). The block above is generated from it; do not edit it by hand.
@@ -25,7 +28,7 @@ Status lives in [`progress.json`](progress.json). The block above is generated f
 
 ## Demo Video
 
-> Placeholder: link TBD.
+The link and status appear under [Progress](#progress). Recording notes are in [`report/demo-video/`](report/demo-video/).
 
 ## Directory Map
 
@@ -39,7 +42,7 @@ Status lives in [`progress.json`](progress.json). The block above is generated f
 | [`06-aws-elemental-broadcast/`](06-aws-elemental-broadcast/) | OBS/vMix to AWS Elemental, recorded to S3 |
 | [`dashboard/`](dashboard/) | Progress dashboard |
 | `docs-internal/` | Technology notes and engineering justifications |
-| [`report/`](report/) | Final report, screenshots and diagrams |
+| [`report/`](report/) | Final report, screenshots, diagrams and demo video notes |
 | [`scripts/`](scripts/) | Progress sync and validation |
 
 ## Dashboard
