@@ -1,0 +1,74 @@
+# promtool test rules alerts.test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: healthy storage raises nothing
+    interval: 15s
+    input_series:
+      - {series: storage_mount_up, values: "1x20"}
+      - {series: storage_mount_writable, values: "1x20"}
+      - {series: storage_mount_size_bytes, values: "100x20"}
+      - {series: storage_mount_avail_bytes, values: "50x20"}
+      - {series: storage_mount_last_check_timestamp_seconds, values: "0+15x20"}
+      - {series: 'up{job="windows"}', values: "1x20"}
+    promql_expr_test:
+      - expr: count(ALERTS) or vector(0)
+        eval_time: 5m
+        exp_samples: [{labels: "{}", value: 0}]
+
+  - name: lost mount fires once, without a false disk-full alert
+    interval: 15s
+    input_series:
+      - {series: storage_mount_up, values: "1x3 0x16"}
+      - {series: storage_mount_writable, values: "1x3 0x16"}
+      - {series: storage_mount_size_bytes, values: "100x3 0x16"}
+      - {series: storage_mount_avail_bytes, values: "50x3 0x16"}
+      - {series: storage_mount_last_check_timestamp_seconds, values: "0+15x20"}
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 4m
+        exp_samples: [{labels: '{alertname="StorageMountDown"}', value: 1}]
+
+  - name: nearly full share
+    interval: 15s
+    input_series:
+      - {series: storage_mount_up, values: "1x20"}
+      - {series: storage_mount_writable, values: "1x20"}
+      - {series: storage_mount_size_bytes, values: "100x20"}
+      - {series: storage_mount_avail_bytes, values: "10x20"}
+      - {series: storage_mount_last_check_timestamp_seconds, values: "0+15x20"}
+    alert_rule_test:
+      - alertname: ShareDiskAlmostFull
+        eval_time: 4m
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: Shared disk has 10% free}
+
+  - name: hung check is reported
+    interval: 15s
+    input_series:
+      - {series: storage_mount_up, values: "1x20"}
+      - {series: storage_mount_last_check_timestamp_seconds, values: "0x20"}
+    alert_rule_test:
+      - alertname: StorageMountCheckStale
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: The mount check has stopped reporting}
+
+  # 10 writes and 5 busy seconds per interval: 0.5 seconds per write.
+  - name: slow shared disk
+    interval: 15s
+    input_series:
+      - {series: 'windows_logical_disk_write_seconds_total{volume="D:"}', values: "0+5x40"}
+      - {series: 'windows_logical_disk_writes_total{volume="D:"}', values: "0+10x40"}
+      - {series: storage_mount_last_check_timestamp_seconds, values: "0+15x40"}
+    alert_rule_test:
+      - alertname: HighDiskLatency
+        eval_time: 9m
+        exp_alerts:
+          - exp_labels: {severity: warning, volume: "D:"}
+            exp_annotations: {summary: Shared disk writes take 500ms on average}

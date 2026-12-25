@@ -33,7 +33,7 @@ SMB is a file-sharing protocol native to Windows. NFS is its counterpart in the 
 | Encryption | Built into the protocol | Kerberos `krb5p`, or TLS on recent systems |
 | Ports | TCP 445 | TCP 2049 for NFSv4; NFSv3 needs more |
 
-**Decision: SMB in both directions.** One side is always Windows, where SMB is native. It gives per-user authentication and encryption without a Kerberos domain, and needs a single port.
+**Decision: SMB 3.1.1.** One side is Windows, where SMB is native. It gives per-user authentication and encryption without a Kerberos domain, and needs a single port.
 
 **Tradeoff:** encryption costs CPU, and the mount presents all files as one Linux owner and group. Between Linux hosts only, NFS would be simpler and the better choice.
 
@@ -44,14 +44,12 @@ SMB is a file-sharing protocol native to Windows. NFS is its counterpart in the 
 | `credentials=` | Keeps the password out of `/etc/fstab`, which every user can read |
 | `vers=3.1.1` | Refuses fallback to an older dialect |
 | `seal` | Encrypts traffic |
-| `gid=media`, `file_mode`, `dir_mode` | Limits access to one group |
+| `uid`, `gid`, `file_mode`, `dir_mode` | Sets the Linux owner and permissions, which the share does not carry |
 | `_netdev` | Marks the mount as dependent on the network |
 | `nofail` | A missing server does not block boot |
 | `x-systemd.automount` | Mounts on first access, and retries later if the server was down |
 
 The last option matters most. With `nofail` alone, if Windows starts after Linux the mount fails once and stays missing.
-
-The local disk is mounted by UUID because NVMe device names can change between boots.
 
 ### Filesystems for files larger than 1 TB
 
@@ -77,17 +75,17 @@ All four filesystems support files over 1 TB. The choice therefore rests on beha
 
 - **NTFS** is the default: it can boot, and supports quotas, file compression and the widest range of software.
 - **ReFS** suits dedicated data volumes. It can detect corruption, and can repair it when paired with redundant Storage Spaces. It cannot be used as an ordinary boot volume in Server 2022, and lacks some NTFS features.
-- Both use 64 KB clusters here, which reduces allocation overhead for large files and raises the NTFS limits. Small files waste more space.
+- The share in this task is on NTFS with 64 KB clusters, which reduces allocation overhead for large files and raises the NTFS limits. Small files waste more space.
 
 ### Proving the size limit cheaply
 
-A sparse file has a large apparent size but only uses blocks that hold data. A 2 TB sparse image can be formatted and mounted like a disk, and a 1.1 TB file can be created inside it. This proves addressing beyond 1 TB. It does not prove performance or behaviour with 1 TB of real data.
+A sparse file has a large apparent size but only uses blocks that hold data. The test creates a 2 TB sparse file on a 1 GB XFS volume, then writes and reads real data beyond the 1 TB point. This proves addressing beyond 1 TB. It does not prove performance or behaviour with 1 TB of real data. The test covers XFS only.
 
 ### Likely questions
 
 - **Why not SMB 1.0?** It is obsolete and insecure, and modern Windows disables it by default.
 - **What happens if Windows goes down?** Access to the share returns errors after a timeout, boot is unaffected, the mount alert fires, and the mount returns by itself.
-- **Why does the credentials file still hold plain text?** Linux needs the password at boot. Root-only permissions and a dedicated low-privilege account limit the exposure. In a domain, Kerberos would remove it.
+- **Why does the credentials file still hold plain text?** Linux needs the password at boot. It is generated during deployment and copied from AWS Parameter Store. Root-only permissions and a dedicated low-privilege account limit the exposure. In a domain, Kerberos would remove it.
 
 ## 2. Monitoring and Alerting
 
@@ -101,7 +99,7 @@ A sparse file has a large apparent size but only uses blocks that hold data. A 2
 | Node Exporter | Exposes the same data as metrics | Stores nothing |
 | Prometheus | Stores history and evaluates rules | Does not notify |
 | Alertmanager | Groups, silences and routes alerts | Needs a receiver to reach anyone |
-| Grafana | Dashboards | Not needed for this task, so not installed |
+| Grafana | Dashboards, provisioned from files | Shows data, stores none |
 
 ### Reading iostat
 
@@ -111,33 +109,36 @@ A sparse file has a large apparent size but only uses blocks that hold data. A 2
 
 ### Detecting a missing mount
 
-Disk usage alerts cannot catch this: when a mount disappears, its metrics disappear too, and a rule with no data never fires. A small script therefore reports 1 or 0 for each expected mount, checking that it is readable and of the right type. A separate alert covers the script itself going silent.
+Disk usage alerts cannot catch this: when a mount disappears, its metrics disappear too, and a rule with no data never fires. A small script therefore reports 1 or 0 for the mount every 15 seconds, after reading and writing through it with a time limit. This also catches a mount that is listed but frozen. A separate alert covers the script itself going silent.
 
 ### Alert rules
 
 | Alert | Condition | Duration | Severity |
 |---|---|---|---|
-| `DiskUsageHigh` | 85% used or more | 5 min | Warning |
-| `DiskUsageCritical` | 95% used or more | 1 min | Critical |
-| `DiskReadLatencyHigh`, `DiskWriteLatencyHigh` | Average above 50 ms | 5 min | Warning |
-| `StorageMountDown` | Mount missing or unreadable | 2 min | Critical |
-| `StorageMountCheckStale` | No result for 5 min | 2 min | Warning |
-| `NodeExporterDown` | Scrape failing | 2 min | Critical |
+| `StorageMountDown` | Share does not answer | 30 s | Critical |
+| `StorageMountCheckStale` | No check result for 2 min | 1 min | Critical |
+| `StorageServerDown` | Windows metrics unreachable | 1 min | Critical |
+| `StorageMountNotWritable` | Share is readable but not writable | 1 min | Warning |
+| `ShareDiskAlmostFull` | Less than 15% free | 1 min | Warning |
+| `LinuxDiskAlmostFull` | Less than 15% free | 5 min | Warning |
+| `HighDiskLatency` | Writes average over 100 ms | 5 min | Warning |
 
 - **Durations** filter out short spikes, at the cost of a slower alert.
-- **85%** leaves time to act. On a very large volume, a fixed amount of free space or a time-to-full forecast may work better.
-- **50 ms** is a starting point well above normal SSD latency. It should be tuned against a measured baseline: TBD.
+- **15% free** leaves time to act. On a very large volume, a fixed amount of free space or a time-to-full forecast may work better.
+- **100 ms** is a starting point well above the latency measured below. It should be tuned for each workload.
 - **Latency formula:** the increase in time spent on I/O divided by the increase in completed requests.
+- **Inhibition:** Alertmanager holds back warnings that a lost mount or server already explains.
 
-**Tradeoff:** Prometheus runs on the host it monitors to save cost, so it goes down with that host. In production it would run separately, with an external check on Prometheus itself.
+**Tradeoff:** Prometheus runs on the Linux host it monitors, because the client's view of the mount is what users depend on. It goes down with that host. In production it would run separately, with an external check on Prometheus itself.
 
 ### Measured results
 
 | Test | Result |
 |---|---|
-| Baseline read and write latency | TBD |
-| Latency under `fio` load | TBD |
-| Time from mount failure to alert | TBD |
+| Write latency on the shared disk | About 1 to 3 ms during the tests, 14 ms during a 300 MB write |
+| Time from first failed check to `StorageMountDown` | About 30 s |
+| Recovery after the share returned | Automatic, no manual mount |
+| Latency alert under real load | Not triggered on the servers; covered by a rule unit test |
 
 ## 3. Docker Networking, Secrets, Recovery and Limits
 

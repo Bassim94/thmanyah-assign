@@ -1,0 +1,51 @@
+# Configure the Windows file server. Runs once as Administrator at first boot.
+# Terraform fills in the region, the parameter name and the client address.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+New-Item -ItemType Directory -Force C:\setup | Out-Null
+Start-Transcript C:\setup\setup.log
+
+try {
+    # Data volume. 64 KB clusters suit large sequential media files.
+    $disk = Get-Disk | Where-Object PartitionStyle -eq 'RAW' | Select-Object -First 1
+    if ($disk) {
+        $disk | Initialize-Disk -PartitionStyle GPT -PassThru |
+            New-Partition -UseMaximumSize -DriveLetter D |
+            Format-Volume -FileSystem NTFS -AllocationUnitSize 65536 -NewFileSystemLabel Media -Confirm:$false | Out-Null
+    }
+
+    # Dedicated account for the share, with no administrator rights.
+    $plain = Get-SSMParameterValue -Region '${region}' -Name '${parameter_name}' -WithDecryption $true
+    $password = ConvertTo-SecureString $plain.Parameters[0].Value -AsPlainText -Force
+    if (Get-LocalUser svc_media -ErrorAction SilentlyContinue) {
+        Set-LocalUser svc_media -Password $password
+    } else {
+        New-LocalUser svc_media -Password $password -PasswordNeverExpires -UserMayNotChangePassword | Out-Null
+    }
+
+    # Only administrators, the system and svc_media can reach the folder.
+    New-Item -ItemType Directory -Force D:\media | Out-Null
+    icacls D:\media /inheritance:r /grant 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' 'svc_media:(OI)(CI)M'
+    if ($LASTEXITCODE -ne 0) { throw 'icacls failed' }
+
+    Set-SmbServerConfiguration -EnableSMB1Protocol $false -RejectUnencryptedAccess $true -Force
+    if (-not (Get-SmbShare media -ErrorAction SilentlyContinue)) {
+        New-SmbShare -Name media -Path D:\media -ChangeAccess svc_media -EncryptData $true | Out-Null
+    }
+
+    # Disk usage and I/O metrics, checked against the published checksum.
+    $msi = 'C:\setup\windows_exporter.msi'
+    Invoke-WebRequest -UseBasicParsing -OutFile $msi 'https://github.com/prometheus-community/windows_exporter/releases/download/v0.32.2/windows_exporter-0.32.2-amd64.msi'
+    if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne '03978be4ba62fcc3577e8c30e7dedc6f97fdae0dc2d65cd09aba5b1db8b26719') { throw 'windows_exporter checksum mismatch' }
+    $install = Start-Process msiexec -Wait -PassThru -ArgumentList "/i $msi /qn ENABLED_COLLECTORS=logical_disk,os,service LISTEN_PORT=9182"
+    if ($install.ExitCode -ne 0) { throw "windows_exporter install failed: $($install.ExitCode)" }
+
+    # Opened last: the Linux client waits for port 445 before it mounts.
+    foreach ($port in 9182, 445) {
+        New-NetFirewallRule -DisplayName "Storage lab TCP $port" -Direction Inbound -Protocol TCP -LocalPort $port -RemoteAddress '${linux_ip}' -Action Allow | Out-Null
+    }
+    New-Item -ItemType File -Force C:\setup\setup-complete | Out-Null
+    'Setup complete.'
+} finally {
+    Stop-Transcript
+}

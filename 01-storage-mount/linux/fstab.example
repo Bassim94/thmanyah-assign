@@ -1,5 +1,0 @@
-# Windows share. Replace __WINDOWS_IP__ before use.
-# seal              encrypt SMB traffic
-# _netdev, nofail   wait for the network, and never block boot
-# x-systemd.*       mount on first access and retry later if the server was down
-//__WINDOWS_IP__/winshare /mnt/winshare cifs credentials=/etc/samba/credentials/winshare,vers=3.1.1,seal,uid=root,gid=media,file_mode=0660,dir_mode=0770,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=30 0 0

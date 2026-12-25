@@ -1,0 +1,7 @@
+[Unit]
+Description=Check the SMB mount and publish metrics
+
+[Service]
+Type=oneshot
+ExecStart=/opt/storage/check-mount.sh
+TimeoutStartSec=60

@@ -6,7 +6,7 @@
       "id": "01",
       "title": "Windows ↔ Linux Storage Mount",
       "folder": "01-storage-mount",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "optional": false,
       "notes": "",
@@ -14,42 +14,42 @@
         {
           "id": "01.1",
           "title": "Simulate a storage mount between Windows and Linux",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "01.2",
           "title": "Compare and select the sharing protocol (SMB/CIFS vs NFS)",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "01.3",
           "title": "Configure a persistent mount through /etc/fstab",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "01.4",
           "title": "Verify the mount survives a reboot",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "01.5",
           "title": "Monitor disk usage and disk I/O",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "01.6",
           "title": "Monitor mount availability",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "01.7",
           "title": "Configure alerting for disk and mount failures",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "01.8",
           "title": "Justify the filesystem choice for files larger than 1 TB",
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

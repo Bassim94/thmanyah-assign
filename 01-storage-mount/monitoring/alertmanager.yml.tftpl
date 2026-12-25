@@ -1,0 +1,20 @@
+route:
+  receiver: sns
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: sns
+    sns_configs:
+      - topic_arn: ${topic_arn}
+        sigv4:
+          region: ${region}
+        send_resolved: true
+        subject: 'Storage {{ .Status }}: {{ .GroupLabels.alertname }}'
+
+# A lost mount or server explains these, so they are not sent separately.
+inhibit_rules:
+  - source_matchers: [alertname=~"StorageMountDown|StorageServerDown"]
+    target_matchers: [severity="warning"]

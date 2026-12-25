@@ -1,0 +1,54 @@
+groups:
+  - name: storage
+    rules:
+      - alert: StorageMountDown
+        expr: storage_mount_up == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: The Windows share is not usable from Linux
+
+      # Catches a hung or stopped check, which would otherwise look healthy.
+      - alert: StorageMountCheckStale
+        expr: time() - storage_mount_last_check_timestamp_seconds > 120 or absent(storage_mount_last_check_timestamp_seconds)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: The mount check has stopped reporting
+
+      - alert: StorageMountNotWritable
+        expr: storage_mount_writable == 0 and storage_mount_up == 1
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: The share is readable but not writable
+
+      - alert: StorageServerDown
+        expr: up{job="windows"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: The Windows server is not reporting metrics
+
+      - alert: ShareDiskAlmostFull
+        expr: storage_mount_avail_bytes / (storage_mount_size_bytes > 0) < 0.15
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Shared disk has {{ $value | humanizePercentage }} free'
+
+      - alert: LinuxDiskAlmostFull
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Linux system disk has {{ $value | humanizePercentage }} free'
+
+      - alert: HighDiskLatency
+        expr: >-
+          rate(windows_logical_disk_write_seconds_total{volume="D:"}[2m])
+          / (rate(windows_logical_disk_writes_total{volume="D:"}[2m]) > 0) > 0.1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Shared disk writes take {{ $value | humanizeDuration }} on average'
