@@ -22,6 +22,12 @@ variable "share_volume_gb" {
   default     = 5
 }
 
+variable "xfs_volume_gb" {
+  description = "Size of the Linux XFS volume. The 1 TB test file is sparse, so it does not need 1 TB of disk."
+  type        = number
+  default     = 5
+}
+
 variable "alert_email" {
   description = "Optional address for alert emails. AWS sends a confirmation link first."
   type        = string

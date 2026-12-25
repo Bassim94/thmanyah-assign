@@ -18,3 +18,6 @@ receivers:
 inhibit_rules:
   - source_matchers: [alertname=~"StorageMountDown|StorageServerDown"]
     target_matchers: [severity="warning"]
+  # The reverse check runs on Windows, so it goes silent with that server.
+  - source_matchers: [alertname="StorageServerDown"]
+    target_matchers: [alertname="StorageMountCheckStale"]

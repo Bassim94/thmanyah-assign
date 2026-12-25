@@ -1,4 +1,39 @@
+# Service level objective: each connection is usable for 99.9% of checks over
+# 30 days. That allows about 43 minutes of downtime, the "error budget".
 groups:
+  - name: service-level
+    rules:
+      - record: storage:availability:ratio_5m
+        expr: avg_over_time(storage_mount_up[5m])
+      - record: storage:availability:ratio_30m
+        expr: avg_over_time(storage_mount_up[30m])
+      - record: storage:availability:ratio_1h
+        expr: avg_over_time(storage_mount_up[1h])
+      - record: storage:availability:ratio_6h
+        expr: avg_over_time(storage_mount_up[6h])
+      - record: storage:availability:ratio_30d
+        expr: avg_over_time(storage_mount_up[30d])
+
+      # Budget used 14.4 times too fast: 2% of the month's budget in one hour.
+      # The short window makes the alert stop soon after recovery.
+      - alert: ServiceLevelAtRisk
+        expr: >-
+          (1 - storage:availability:ratio_1h) > 14.4 * 0.001
+          and (1 - storage:availability:ratio_5m) > 14.4 * 0.001
+        labels: {severity: critical}
+        annotations:
+          summary: 'The {{ $labels.direction }} connection is using its 99.9% error budget too fast'
+
+      # Slower loss: 5% of the month's budget in six hours.
+      - alert: ServiceLevelDegrading
+        expr: >-
+          (1 - storage:availability:ratio_6h) > 6 * 0.001
+          and (1 - storage:availability:ratio_30m) > 6 * 0.001
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: 'The {{ $labels.direction }} connection is slowly using up its 99.9% error budget'
+
   - name: storage
     rules:
       - alert: StorageMountDown
@@ -6,22 +41,32 @@ groups:
         for: 30s
         labels: {severity: critical}
         annotations:
-          summary: The Windows share is not usable from Linux
+          summary: 'The {{ $labels.direction }} connection is not usable'
 
       # Catches a hung or stopped check, which would otherwise look healthy.
       - alert: StorageMountCheckStale
-        expr: time() - storage_mount_last_check_timestamp_seconds > 120 or absent(storage_mount_last_check_timestamp_seconds)
+        expr: >-
+          time() - storage_mount_last_check_timestamp_seconds > 120
+          or absent(storage_mount_last_check_timestamp_seconds{direction="windows-to-linux"})
+          or absent(storage_mount_last_check_timestamp_seconds{direction="linux-to-windows"})
         for: 1m
         labels: {severity: critical}
         annotations:
-          summary: The mount check has stopped reporting
+          summary: 'The {{ $labels.direction }} check has stopped reporting'
 
       - alert: StorageMountNotWritable
         expr: storage_mount_writable == 0 and storage_mount_up == 1
         for: 1m
         labels: {severity: warning}
         annotations:
-          summary: The share is readable but not writable
+          summary: 'The {{ $labels.direction }} share is readable but not writable'
+
+      - alert: StorageMountSlow
+        expr: storage_mount_probe_seconds > 1 and storage_mount_up == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: 'The {{ $labels.direction }} connection takes {{ $value | humanizeDuration }} to answer'
 
       - alert: StorageServerDown
         expr: up{job="windows"} == 0
@@ -35,7 +80,7 @@ groups:
         for: 1m
         labels: {severity: warning}
         annotations:
-          summary: 'Shared disk has {{ $value | humanizePercentage }} free'
+          summary: 'The {{ $labels.direction }} share has {{ $value | humanizePercentage }} free'
 
       - alert: LinuxDiskAlmostFull
         expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
@@ -44,11 +89,20 @@ groups:
         annotations:
           summary: 'Linux system disk has {{ $value | humanizePercentage }} free'
 
-      - alert: HighDiskLatency
+      - alert: WindowsDiskSlow
         expr: >-
           rate(windows_logical_disk_write_seconds_total{volume="D:"}[2m])
           / (rate(windows_logical_disk_writes_total{volume="D:"}[2m]) > 0) > 0.1
         for: 5m
         labels: {severity: warning}
         annotations:
-          summary: 'Shared disk writes take {{ $value | humanizeDuration }} on average'
+          summary: 'Windows shared disk writes take {{ $value | humanizeDuration }} on average'
+
+      - alert: LinuxDiskSlow
+        expr: >-
+          rate(node_disk_write_time_seconds_total{device=~"nvme.*"}[2m])
+          / (rate(node_disk_writes_completed_total{device=~"nvme.*"}[2m]) > 0) > 0.1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Linux disk {{ $labels.device }} writes take {{ $value | humanizeDuration }} on average'

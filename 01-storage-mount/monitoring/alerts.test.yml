@@ -5,70 +5,178 @@ rule_files:
 evaluation_interval: 15s
 
 tests:
-  - name: healthy storage raises nothing
+  - name: healthy connections raise nothing
     interval: 15s
     input_series:
-      - {series: storage_mount_up, values: "1x20"}
-      - {series: storage_mount_writable, values: "1x20"}
-      - {series: storage_mount_size_bytes, values: "100x20"}
-      - {series: storage_mount_avail_bytes, values: "50x20"}
-      - {series: storage_mount_last_check_timestamp_seconds, values: "0+15x20"}
-      - {series: 'up{job="windows"}', values: "1x20"}
+      - {series: 'storage_mount_up{direction="windows-to-linux"}', values: "1x40"}
+      - {series: 'storage_mount_writable{direction="windows-to-linux"}', values: "1x40"}
+      - {series: 'storage_mount_size_bytes{direction="windows-to-linux"}', values: "100x40"}
+      - {series: 'storage_mount_avail_bytes{direction="windows-to-linux"}', values: "50x40"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="windows-to-linux"}', values: "0+15x40"}
+      - {series: 'storage_mount_up{direction="linux-to-windows"}', values: "1x40"}
+      - {series: 'storage_mount_writable{direction="linux-to-windows"}', values: "1x40"}
+      - {series: 'storage_mount_size_bytes{direction="linux-to-windows"}', values: "100x40"}
+      - {series: 'storage_mount_avail_bytes{direction="linux-to-windows"}', values: "50x40"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="linux-to-windows"}', values: "0+15x40"}
+      - {series: 'up{job="windows"}', values: "1x40"}
     promql_expr_test:
-      - expr: count(ALERTS) or vector(0)
-        eval_time: 5m
-        exp_samples: [{labels: "{}", value: 0}]
+      - expr: 'count by (alertname, direction) (ALERTS{alertstate="firing"})'
+        eval_time: 9m
+        exp_samples: []
 
-  - name: lost mount fires once, without a false disk-full alert
+  - name: only the lost direction is reported, without a false disk-full alert
     interval: 15s
     input_series:
-      - {series: storage_mount_up, values: "1x3 0x16"}
-      - {series: storage_mount_writable, values: "1x3 0x16"}
-      - {series: storage_mount_size_bytes, values: "100x3 0x16"}
-      - {series: storage_mount_avail_bytes, values: "50x3 0x16"}
-      - {series: storage_mount_last_check_timestamp_seconds, values: "0+15x20"}
+      - {series: 'storage_mount_up{direction="windows-to-linux"}', values: "1x20 0x20"}
+      - {series: 'storage_mount_writable{direction="windows-to-linux"}', values: "1x20 0x20"}
+      - {series: 'storage_mount_size_bytes{direction="windows-to-linux"}', values: "100x20 0x20"}
+      - {series: 'storage_mount_avail_bytes{direction="windows-to-linux"}', values: "50x20 0x20"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="windows-to-linux"}', values: "0+15x40"}
+      - {series: 'storage_mount_up{direction="linux-to-windows"}', values: "1x40"}
+      - {series: 'storage_mount_writable{direction="linux-to-windows"}', values: "1x40"}
+      - {series: 'storage_mount_size_bytes{direction="linux-to-windows"}', values: "100x40"}
+      - {series: 'storage_mount_avail_bytes{direction="linux-to-windows"}', values: "50x40"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="linux-to-windows"}', values: "0+15x40"}
+      - {series: 'up{job="windows"}', values: "1x40"}
     promql_expr_test:
-      - expr: count by (alertname) (ALERTS{alertstate="firing"})
-        eval_time: 4m
-        exp_samples: [{labels: '{alertname="StorageMountDown"}', value: 1}]
+      - expr: 'count by (alertname, direction) (ALERTS{alertstate="firing"})'
+        eval_time: 8m
+        exp_samples:
+          - {labels: '{alertname="StorageMountDown", direction="windows-to-linux"}', value: 1}
+          - {labels: '{alertname="ServiceLevelAtRisk", direction="windows-to-linux"}', value: 1}
+
+  - name: the reverse direction is reported too
+    interval: 15s
+    input_series:
+      - {series: 'storage_mount_up{direction="windows-to-linux"}', values: "1x40"}
+      - {series: 'storage_mount_writable{direction="windows-to-linux"}', values: "1x40"}
+      - {series: 'storage_mount_size_bytes{direction="windows-to-linux"}', values: "100x40"}
+      - {series: 'storage_mount_avail_bytes{direction="windows-to-linux"}', values: "50x40"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="windows-to-linux"}', values: "0+15x40"}
+      - {series: 'storage_mount_up{direction="linux-to-windows"}', values: "1x20 0x20"}
+      - {series: 'storage_mount_writable{direction="linux-to-windows"}', values: "1x20 0x20"}
+      - {series: 'storage_mount_size_bytes{direction="linux-to-windows"}', values: "100x40"}
+      - {series: 'storage_mount_avail_bytes{direction="linux-to-windows"}', values: "50x40"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="linux-to-windows"}', values: "0+15x40"}
+      - {series: 'up{job="windows"}', values: "1x40"}
+    promql_expr_test:
+      - expr: 'count by (alertname, direction) (ALERTS{alertstate="firing"})'
+        eval_time: 8m
+        exp_samples:
+          - {labels: '{alertname="StorageMountDown", direction="linux-to-windows"}', value: 1}
+          - {labels: '{alertname="ServiceLevelAtRisk", direction="linux-to-windows"}', value: 1}
+
+  - name: the service level alert stops once the last five minutes are clean
+    interval: 15s
+    input_series:
+      - {series: 'storage_mount_up{direction="windows-to-linux"}', values: "1x20 0x7 1x60"}
+      - {series: 'storage_mount_writable{direction="windows-to-linux"}', values: "1x20 0x7 1x60"}
+      - {series: 'storage_mount_size_bytes{direction="windows-to-linux"}', values: "100x90"}
+      - {series: 'storage_mount_avail_bytes{direction="windows-to-linux"}', values: "50x90"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="windows-to-linux"}', values: "0+15x90"}
+      - {series: 'storage_mount_up{direction="linux-to-windows"}', values: "1x90"}
+      - {series: 'storage_mount_writable{direction="linux-to-windows"}', values: "1x90"}
+      - {series: 'storage_mount_size_bytes{direction="linux-to-windows"}', values: "100x90"}
+      - {series: 'storage_mount_avail_bytes{direction="linux-to-windows"}', values: "50x90"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="linux-to-windows"}', values: "0+15x90"}
+      - {series: 'up{job="windows"}', values: "1x90"}
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="ServiceLevelAtRisk"}) or vector(0)'
+        eval_time: 7m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="ServiceLevelAtRisk"}) or vector(0)'
+        eval_time: 13m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  - name: one failed check in an hour is within the service level
+    interval: 15s
+    input_series:
+      - {series: 'storage_mount_up{direction="windows-to-linux"}', values: "1x120 0 1x120"}
+      - {series: 'storage_mount_writable{direction="windows-to-linux"}', values: "1x120 0 1x120"}
+      - {series: 'storage_mount_size_bytes{direction="windows-to-linux"}', values: "100x241"}
+      - {series: 'storage_mount_avail_bytes{direction="windows-to-linux"}', values: "50x241"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="windows-to-linux"}', values: "0+15x241"}
+      - {series: 'storage_mount_up{direction="linux-to-windows"}', values: "1x241"}
+      - {series: 'storage_mount_writable{direction="linux-to-windows"}', values: "1x241"}
+      - {series: 'storage_mount_size_bytes{direction="linux-to-windows"}', values: "100x241"}
+      - {series: 'storage_mount_avail_bytes{direction="linux-to-windows"}', values: "50x241"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="linux-to-windows"}', values: "0+15x241"}
+      - {series: 'up{job="windows"}', values: "1x241"}
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="ServiceLevelAtRisk",alertstate="firing"}) or vector(0)'
+        eval_time: 59m
+        exp_samples:
+          - {labels: '{}', value: 0}
 
   - name: nearly full share
     interval: 15s
     input_series:
-      - {series: storage_mount_up, values: "1x20"}
-      - {series: storage_mount_writable, values: "1x20"}
-      - {series: storage_mount_size_bytes, values: "100x20"}
-      - {series: storage_mount_avail_bytes, values: "10x20"}
-      - {series: storage_mount_last_check_timestamp_seconds, values: "0+15x20"}
+      - {series: 'storage_mount_up{direction="windows-to-linux"}', values: "1x40"}
+      - {series: 'storage_mount_writable{direction="windows-to-linux"}', values: "1x40"}
+      - {series: 'storage_mount_size_bytes{direction="windows-to-linux"}', values: "100x40"}
+      - {series: 'storage_mount_avail_bytes{direction="windows-to-linux"}', values: "50x40"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="windows-to-linux"}', values: "0+15x40"}
+      - {series: 'storage_mount_up{direction="linux-to-windows"}', values: "1x40"}
+      - {series: 'storage_mount_writable{direction="linux-to-windows"}', values: "1x40"}
+      - {series: 'storage_mount_size_bytes{direction="linux-to-windows"}', values: "100x40"}
+      - {series: 'storage_mount_avail_bytes{direction="linux-to-windows"}', values: "10x40"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="linux-to-windows"}', values: "0+15x40"}
+      - {series: 'up{job="windows"}', values: "1x40"}
     alert_rule_test:
       - alertname: ShareDiskAlmostFull
         eval_time: 4m
         exp_alerts:
-          - exp_labels: {severity: warning}
-            exp_annotations: {summary: Shared disk has 10% free}
+          - exp_labels: {severity: warning, direction: linux-to-windows}
+            exp_annotations: {summary: The linux-to-windows share has 10% free}
 
   - name: hung check is reported
     interval: 15s
     input_series:
-      - {series: storage_mount_up, values: "1x20"}
-      - {series: storage_mount_last_check_timestamp_seconds, values: "0x20"}
+      - {series: 'storage_mount_up{direction="windows-to-linux"}', values: "1x40"}
+      - {series: 'storage_mount_writable{direction="windows-to-linux"}', values: "1x40"}
+      - {series: 'storage_mount_size_bytes{direction="windows-to-linux"}', values: "100x40"}
+      - {series: 'storage_mount_avail_bytes{direction="windows-to-linux"}', values: "50x40"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="windows-to-linux"}', values: "0x40"}
+      - {series: 'storage_mount_up{direction="linux-to-windows"}', values: "1x40"}
+      - {series: 'storage_mount_writable{direction="linux-to-windows"}', values: "1x40"}
+      - {series: 'storage_mount_size_bytes{direction="linux-to-windows"}', values: "100x40"}
+      - {series: 'storage_mount_avail_bytes{direction="linux-to-windows"}', values: "50x40"}
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="linux-to-windows"}', values: "0+15x40"}
+      - {series: 'up{job="windows"}', values: "1x40"}
     alert_rule_test:
       - alertname: StorageMountCheckStale
         eval_time: 5m
         exp_alerts:
-          - exp_labels: {severity: critical}
-            exp_annotations: {summary: The mount check has stopped reporting}
+          - exp_labels: {severity: critical, direction: windows-to-linux}
+            exp_annotations: {summary: The windows-to-linux check has stopped reporting}
+
+  - name: missing check is reported
+    interval: 15s
+    input_series:
+      - {series: 'storage_mount_last_check_timestamp_seconds{direction="windows-to-linux"}', values: "0+15x40"}
+    alert_rule_test:
+      - alertname: StorageMountCheckStale
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {severity: critical, direction: linux-to-windows}
+            exp_annotations: {summary: The linux-to-windows check has stopped reporting}
 
   # 10 writes and 5 busy seconds per interval: 0.5 seconds per write.
-  - name: slow shared disk
+  - name: slow disks on both servers
     interval: 15s
     input_series:
       - {series: 'windows_logical_disk_write_seconds_total{volume="D:"}', values: "0+5x40"}
       - {series: 'windows_logical_disk_writes_total{volume="D:"}', values: "0+10x40"}
-      - {series: storage_mount_last_check_timestamp_seconds, values: "0+15x40"}
+      - {series: 'node_disk_write_time_seconds_total{device="nvme1n1"}', values: "0+5x40"}
+      - {series: 'node_disk_writes_completed_total{device="nvme1n1"}', values: "0+10x40"}
     alert_rule_test:
-      - alertname: HighDiskLatency
+      - alertname: WindowsDiskSlow
         eval_time: 9m
         exp_alerts:
           - exp_labels: {severity: warning, volume: "D:"}
-            exp_annotations: {summary: Shared disk writes take 500ms on average}
+            exp_annotations: {summary: Windows shared disk writes take 500ms on average}
+      - alertname: LinuxDiskSlow
+        eval_time: 9m
+        exp_alerts:
+          - exp_labels: {severity: warning, device: nvme1n1}
+            exp_annotations: {summary: Linux disk nvme1n1 writes take 500ms on average}

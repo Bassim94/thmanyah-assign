@@ -5,6 +5,7 @@
 set -uo pipefail
 
 MOUNT_POINT=${1:-/mnt/media}
+LABELS='{direction="windows-to-linux"}'
 OUTPUT=${2:-/var/lib/node_exporter/storage_mount.prom}
 LIMIT=(timeout -k 2 8)
 
@@ -30,28 +31,28 @@ tmp=$(mktemp "$OUTPUT.XXXXXX")
 cat >"$tmp" <<METRICS
 # HELP storage_mount_up 1 if the mount answers a read within the time limit.
 # TYPE storage_mount_up gauge
-storage_mount_up $up
+storage_mount_up$LABELS $up
 # HELP storage_mount_writable 1 if a small file can be written and removed.
 # TYPE storage_mount_writable gauge
-storage_mount_writable $writable
+storage_mount_writable$LABELS $writable
 # HELP storage_mount_probe_seconds Time taken by the whole check.
 # TYPE storage_mount_probe_seconds gauge
-storage_mount_probe_seconds $(awk -v a="$start" -v b="$end" 'BEGIN {printf "%.3f", b - a}')
+storage_mount_probe_seconds$LABELS $(awk -v a="$start" -v b="$end" 'BEGIN {printf "%.3f", b - a}')
 # HELP storage_mount_size_bytes Capacity seen through the mount, 0 when down.
 # TYPE storage_mount_size_bytes gauge
-storage_mount_size_bytes $size
+storage_mount_size_bytes$LABELS $size
 # HELP storage_mount_avail_bytes Free space seen through the mount, 0 when down.
 # TYPE storage_mount_avail_bytes gauge
-storage_mount_avail_bytes $avail
+storage_mount_avail_bytes$LABELS $avail
 # HELP storage_mount_read_bytes_total Bytes read over SMB.
 # TYPE storage_mount_read_bytes_total counter
-storage_mount_read_bytes_total ${bytes_read:-0}
+storage_mount_read_bytes_total$LABELS ${bytes_read:-0}
 # HELP storage_mount_written_bytes_total Bytes written over SMB.
 # TYPE storage_mount_written_bytes_total counter
-storage_mount_written_bytes_total ${bytes_written:-0}
+storage_mount_written_bytes_total$LABELS ${bytes_written:-0}
 # HELP storage_mount_last_check_timestamp_seconds When this check last finished.
 # TYPE storage_mount_last_check_timestamp_seconds gauge
-storage_mount_last_check_timestamp_seconds $(date +%s)
+storage_mount_last_check_timestamp_seconds$LABELS $(date +%s)
 METRICS
 chmod 0644 "$tmp"
 mv "$tmp" "$OUTPUT"
