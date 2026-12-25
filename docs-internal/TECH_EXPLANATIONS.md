@@ -24,47 +24,47 @@ Each section is an outline, filled in as its task is built. `TBD` marks anything
 
 | Criterion | SMB/CIFS | NFS |
 |---|---|---|
-| Windows and Linux support | TBD | TBD |
-| Authentication and permissions | TBD | TBD |
-| Encryption | TBD | TBD |
-| Large sequential file performance | TBD | TBD |
-| Behaviour when the server disappears | TBD | TBD |
+| Windows and Linux support | Built into Windows; Linux kernel client (`cifs`) | Native on Linux; an added role on Windows Server |
+| Authentication and permissions | Per user (NTLMv2 or Kerberos), Windows ACLs | Usually trusts client addresses and user IDs; Kerberos for real authentication |
+| Encryption | Built into SMB 3 | Kerberos (`krb5p`) or TLS on recent kernels |
+| Large sequential file performance | Good; multichannel can use several links | Good; often lighter between Linux hosts |
+| Behaviour when the server disappears | `soft` by default: calls return an error after a timeout | `hard` by default: calls wait until the server returns |
 
 ### Persistent mounts
 
-- `/etc/fstab` fields and the options used: TBD
-- Boot ordering and network dependency (`_netdev`, `nofail`, automount): TBD
-- Credential storage: TBD
+- `/etc/fstab` fields: source, mount point, type, options, dump, check order. The last two are 0 because a network share is not dumped or checked locally. Options used: `vers=3.1.1` and `seal` (encryption), plus fixed ownership and modes, because the share does not carry Linux permissions.
+- Boot ordering: `_netdev` waits for the network, `nofail` lets the server boot without the share, and `x-systemd.automount` mounts on first access. The automount also restores the mount after an outage.
+- Credential storage: a root-only file (mode 600) referenced from `fstab`, which every user can read. The password comes from AWS Parameter Store.
 
 ### Filesystems for files larger than 1 TB
 
 | Criterion | XFS | ext4 | NTFS | ReFS |
 |---|---|---|---|---|
-| Maximum file size | TBD | TBD | TBD | TBD |
-| Large sequential writes | TBD | TBD | TBD | TBD |
-| Integrity and repair | TBD | TBD | TBD | TBD |
-| Grow and shrink | TBD | TBD | TBD | TBD |
+| Maximum file size | 8 EiB | 16 TiB (4 KiB blocks) | 8 PB on Server 2019 and later (2 MB clusters) | 35 PB |
+| Large sequential writes | Strong; parallel allocation groups | Good | Good with 64 KiB clusters | Good; copy-on-write |
+| Integrity and repair | Metadata checksums, `xfs_repair` offline | Metadata checksums, `e2fsck` offline | Journal, `chkdsk` | Metadata checksums, optional data checksums |
+| Grow and shrink | Grow online; no practical shrink | Grow online; shrink offline | Both online | Grow only |
 
-**Decision and justification:** TBD
+**Decision and justification:** SMB 3.1.1 for the share, because one side is Windows and it brings authentication and encryption with it. XFS for Linux storage holding files over 1 TB: ext4 stops at 16 TiB per file, and XFS is built for large parallel sequential writes. The cost is that a volume cannot practically be shrunk, so start small and grow. The lab share itself is on NTFS because Windows owns that disk.
 
 ## 2. Monitoring and Alerting
 
 *Task 01*
 
-- `df`: capacity and inode usage: TBD
-- `iostat`: throughput, latency, queue depth and utilisation: TBD
-- Detecting a stale or missing mount: TBD
-- Prometheus: scrape model, exporters and rules: TBD
-- Grafana: data source and dashboards: TBD
-- Alertmanager: grouping, routing and silencing: TBD
+- `df`: `df -h` shows capacity and `df -i` shows inodes. A disk can refuse new files with space left if its inodes run out.
+- `iostat -xz 1`: `rkB/s` and `wkB/s` are throughput, `r_await` and `w_await` latency, `aqu-sz` queue depth. `%util` near 100 does not mean saturated on SSDs, which serve requests in parallel, so latency is the better signal.
+- Detecting a stale or missing mount: a mount can be listed but frozen, so the check reads and writes through it with a time limit. A second alert fires if the check itself stops reporting.
+- Prometheus: pulls metrics from each exporter every 15 seconds and evaluates the alert rules. `for` makes a condition last before it fires, which avoids alerts on brief blips.
+- Grafana: reads from Prometheus. The data source and dashboard are files, so a rebuilt server gets the same view.
+- Alertmanager: groups related alerts, sends them to Amazon SNS and holds back warnings that a lost mount or server already explains. Silences mute alerts during planned work.
 
 | Alert | Condition | Duration | Severity |
 |---|---|---|---|
-| Disk nearly full | TBD | TBD | TBD |
-| Mount unavailable | TBD | TBD | TBD |
-| High disk latency | TBD | TBD | TBD |
+| Disk nearly full | Less than 15% free | 1 min (share), 5 min (Linux) | Warning |
+| Mount unavailable | Read through the mount fails | 30 s | Critical |
+| High disk latency | Writes average over 100 ms | 5 min | Warning |
 
-**Decision and justification:** TBD
+**Decision and justification:** Prometheus, Alertmanager and Grafana on the Linux client, because the client's view of the mount is what users depend on. The limit is that this server cannot report its own failure; production would add an external check.
 
 ## 3. Docker Networking, Secrets, Recovery and Limits
 

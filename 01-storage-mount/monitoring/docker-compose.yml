@@ -1,0 +1,69 @@
+# Host networking with loopback listeners: nothing is reachable from outside the
+# server, and Alertmanager can use the server's own AWS role.
+name: monitoring
+
+x-service: &service
+  network_mode: host
+  # Not unless-stopped: that skips a container after a reboot if it was ever
+  # signalled by hand, for example to reload its configuration.
+  restart: always
+
+services:
+  node-exporter:
+    <<: *service
+    image: prom/node-exporter:v1.13.1
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=127.0.0.1:9100
+      - --collector.textfile.directory=/host/var/lib/node_exporter
+      # Local disks only. check-mount.sh covers SMB without risking a hang.
+      - --collector.filesystem.fs-types-include=^(ext4|xfs)$$
+    volumes:
+      - /:/host:ro,rslave
+
+  prometheus:
+    <<: *service
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.listen-address=127.0.0.1:9090
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+
+  alertmanager:
+    <<: *service
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=127.0.0.1:9093
+      - --cluster.listen-address=
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager:/alertmanager
+
+  grafana:
+    <<: *service
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      # Read-only without a login: only reachable through an SSM tunnel.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+
+volumes:
+  prometheus:
+  alertmanager:
+  grafana:
