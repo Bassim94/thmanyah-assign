@@ -1,11 +1,18 @@
-# Configure the Windows file server. Runs once as Administrator at first boot.
-# Terraform fills in the region, the parameter name and the client address.
+# Configure the Windows server for both directions. Runs once as Administrator
+# at first boot. Terraform fills in the values and the check script.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 New-Item -ItemType Directory -Force C:\setup | Out-Null
 Start-Transcript C:\setup\setup.log
 
+function Get-Password($Name) {
+    $value = (Get-SSMParameterValue -Region '${region}' -Name $Name -WithDecryption $true).Parameters[0].Value
+    ConvertTo-SecureString $value -AsPlainText -Force
+}
+
 try {
+    # --- Direction 1, Windows to Linux: share D:\media ---
+
     # Data volume. 64 KB clusters suit large sequential media files.
     $disk = Get-Disk | Where-Object PartitionStyle -eq 'RAW' | Select-Object -First 1
     if ($disk) {
@@ -15,8 +22,7 @@ try {
     }
 
     # Dedicated account for the share, with no administrator rights.
-    $plain = Get-SSMParameterValue -Region '${region}' -Name '${parameter_name}' -WithDecryption $true
-    $password = ConvertTo-SecureString $plain.Parameters[0].Value -AsPlainText -Force
+    $password = Get-Password '${media_parameter}'
     if (Get-LocalUser svc_media -ErrorAction SilentlyContinue) {
         Set-LocalUser svc_media -Password $password
     } else {
@@ -37,13 +43,39 @@ try {
     $msi = 'C:\setup\windows_exporter.msi'
     Invoke-WebRequest -UseBasicParsing -OutFile $msi 'https://github.com/prometheus-community/windows_exporter/releases/download/v0.32.2/windows_exporter-0.32.2-amd64.msi'
     if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne '03978be4ba62fcc3577e8c30e7dedc6f97fdae0dc2d65cd09aba5b1db8b26719') { throw 'windows_exporter checksum mismatch' }
-    $install = Start-Process msiexec -Wait -PassThru -ArgumentList "/i $msi /qn ENABLED_COLLECTORS=logical_disk,os,service LISTEN_PORT=9182"
+    $install = Start-Process msiexec -Wait -PassThru -ArgumentList "/i $msi /qn ENABLED_COLLECTORS=logical_disk,os,service,smbclient,textfile LISTEN_PORT=9182"
     if ($install.ExitCode -ne 0) { throw "windows_exporter install failed: $($install.ExitCode)" }
 
-    # Opened last: the Linux client waits for port 445 before it mounts.
+    # Opened last: the Linux server waits for port 445 before it mounts.
     foreach ($port in 9182, 445) {
         New-NetFirewallRule -DisplayName "Storage lab TCP $port" -Direction Inbound -Protocol TCP -LocalPort $port -RemoteAddress '${linux_ip}' -Action Allow | Out-Null
     }
+
+    # --- Direction 2, Linux to Windows: map the Linux share as Z: ---
+
+    $hosts = 'C:\Windows\System32\drivers\etc\hosts'
+    if (-not (Select-String -Quiet 'storage-linux' $hosts)) { Add-Content $hosts "`r`n${linux_ip} storage-linux" }
+    $deadline = (Get-Date).AddMinutes(15)
+    while (-not (Test-NetConnection storage-linux -Port 445 -InformationLevel Quiet -WarningAction SilentlyContinue)) {
+        if ((Get-Date) -gt $deadline) { throw 'the Linux share did not answer within 15 minutes' }
+        Start-Sleep -Seconds 10
+    }
+    # A global mapping belongs to the server, so it returns after a restart
+    # without anyone signing in.
+    $credential = New-Object Management.Automation.PSCredential 'storage-linux\svc_share', (Get-Password '${share_parameter}')
+    if (-not (Get-SmbGlobalMapping -LocalPath Z: -ErrorAction SilentlyContinue)) {
+        New-SmbGlobalMapping -LocalPath Z: -RemotePath \\storage-linux\linuxmedia -Credential $credential -Persistent $true -RequirePrivacy $true | Out-Null
+    }
+
+    # Mount check, started at every boot.
+    Set-Content -Encoding ascii C:\setup\check-mount.ps1 @'
+${check_script}
+'@
+    $action = New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\setup\check-mount.ps1'
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
+    Register-ScheduledTask -Force -TaskName 'Storage mount check' -User SYSTEM -RunLevel Highest -Action $action -Settings $settings -Trigger (New-ScheduledTaskTrigger -AtStartup) | Out-Null
+    Start-ScheduledTask 'Storage mount check'
+
     New-Item -ItemType File -Force C:\setup\setup-complete | Out-Null
     'Setup complete.'
 } finally {

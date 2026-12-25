@@ -1,21 +1,30 @@
 #!/usr/bin/env bash
-# Show that XFS accepts a file larger than 1 TB. Run as root.
-# The file is sparse, so it has a 2 TB size but uses almost no disk space.
-# This proves the size limit, not the speed of writing 2 TB.
+# Create a 2 TB file on the shared XFS volume. Run as root.
+# The file is sparse: it has the full size but uses almost no disk space. This
+# proves the size limit, not the speed of writing 2 TB.
+#
+# Usage: large-file.sh create | remove
 set -euo pipefail
-work=$(mktemp -d)
-trap 'umount "$work/mnt" 2>/dev/null || true; rm -rf "$work"' EXIT
+file=/srv/media/share/large-file.bin
 
-truncate -s 1G "$work/disk.img"
-mkfs.xfs -q "$work/disk.img"
-mkdir "$work/mnt"
-mount -o loop "$work/disk.img" "$work/mnt"
-
-truncate -s 2T "$work/mnt/big.bin"
-# Write and read back real data beyond the 1 TB point.
-echo "data past 1 TB" | dd of="$work/mnt/big.bin" bs=1M seek=1500000 conv=notrunc status=none
-text=$(dd if="$work/mnt/big.bin" iflag=skip_bytes,count_bytes skip=$((1500000 * 1024 ** 2)) count=14 status=none)
-[ "$text" = "data past 1 TB" ]
-echo "Read back: $text"
-[ "$(stat -c %s "$work/mnt/big.bin")" -eq $((2 * 1024 ** 4)) ]
-echo "PASS  XFS file size: $(numfmt --to=iec "$(stat -c %s "$work/mnt/big.bin")"), disk used: $(du -h "$work/mnt/big.bin" | cut -f1)"
+case "${1:-}" in
+  create)
+    [ "$(findmnt -n -o FSTYPE --target "$(dirname "$file")")" = xfs ]
+    rm -f "$file"
+    truncate -s 2T "$file"
+    # Real data beyond the 1 TB point, read back directly below.
+    printf 'data past 1 TB' | dd of="$file" bs=1M seek=1500000 conv=notrunc,fsync status=none
+    chown svc_share:svc_share "$file"
+    chmod 0660 "$file"
+    text=$(dd if="$file" iflag=skip_bytes,count_bytes skip=$((1500000 * 1024 ** 2)) count=14 status=none)
+    [ "$text" = "data past 1 TB" ]
+    size=$(stat -c %s "$file")
+    [ "$size" -eq $((2 * 1024 ** 4)) ]
+    echo "XFS file size: $(numfmt --to=iec "$size"), disk used: $(du -h "$file" | cut -f1)"
+    ;;
+  remove) rm -f "$file" ;;
+  *)
+    echo "usage: $0 create|remove" >&2
+    exit 2
+    ;;
+esac

@@ -33,7 +33,7 @@ SMB is a file-sharing protocol native to Windows. NFS is its counterpart in the 
 | Encryption | Built into the protocol | Kerberos `krb5p`, or TLS on recent systems |
 | Ports | TCP 445 | TCP 2049 for NFSv4; NFSv3 needs more |
 
-**Decision: SMB 3.1.1.** One side is Windows, where SMB is native. It gives per-user authentication and encryption without a Kerberos domain, and needs a single port.
+**Decision: SMB 3.1.1 in both directions.** One side is always Windows, where SMB is native. It gives per-user authentication and encryption without a Kerberos domain, and needs a single port.
 
 **Tradeoff:** encryption costs CPU, and the mount presents all files as one Linux owner and group. Between Linux hosts only, NFS would be simpler and the better choice.
 
@@ -50,6 +50,10 @@ SMB is a file-sharing protocol native to Windows. NFS is its counterpart in the 
 | `x-systemd.automount` | Mounts on first access, and retries later if the server was down |
 
 The last option matters most. With `nofail` alone, if Windows starts after Linux the mount fails once and stays missing.
+
+In the other direction, Windows uses `New-SmbGlobalMapping -Persistent`. An ordinary mapped drive belongs to one user and returns only when that user signs in. A global mapping belongs to the server.
+
+The XFS volume is mounted by UUID, because NVMe device names can change between boots. This happened in the tests: the volume was `nvme1n1` at first and `nvme0n1` after a restart. Samba is set to start only if that volume is mounted, so Windows is never offered an empty folder from the system disk.
 
 ### Filesystems for files larger than 1 TB
 
@@ -79,7 +83,7 @@ All four filesystems support files over 1 TB. The choice therefore rests on beha
 
 ### Proving the size limit cheaply
 
-A sparse file has a large apparent size but only uses blocks that hold data. The test creates a 2 TB sparse file on a 1 GB XFS volume, then writes and reads real data beyond the 1 TB point. This proves addressing beyond 1 TB. It does not prove performance or behaviour with 1 TB of real data. The test covers XFS only.
+A sparse file has a large apparent size but only uses blocks that hold data. The test creates a 2 TB sparse file on the shared 5 GB XFS volume, writes real data beyond the 1 TB point, and reads it back from Windows. This proves addressing beyond 1 TB. It does not prove performance or behaviour with 1 TB of real data. The test covers XFS only.
 
 ### Likely questions
 
@@ -109,24 +113,37 @@ A sparse file has a large apparent size but only uses blocks that hold data. The
 
 ### Detecting a missing mount
 
-Disk usage alerts cannot catch this: when a mount disappears, its metrics disappear too, and a rule with no data never fires. A small script therefore reports 1 or 0 for the mount every 15 seconds, after reading and writing through it with a time limit. This also catches a mount that is listed but frozen. A separate alert covers the script itself going silent.
+Disk usage alerts cannot catch this: when a mount disappears, its metrics disappear too, and a rule with no data never fires. A small script on each server therefore reports 1 or 0 for its connection every 15 seconds, after reading and writing through it with a time limit. This also catches a mount that is listed but frozen. A separate alert covers the script itself going silent.
+
+### Service level
+
+- **Indicator (SLI):** the share of checks in which the connection could be read. **Objective (SLO):** 99.9% over 30 days. An SLA is the promise made to a customer, usually set lower than the SLO.
+- **Error budget:** the 0.1% that may fail, about 43 minutes in 30 days.
+- **Burn rate:** how fast the budget is being used. At 14.4 times the allowed rate, one hour uses 2% of the month's budget, which deserves an immediate alert. At 6 times, six hours use 5%.
+- **Two windows per alert:** the long one ignores a single failed check, and the short one stops the alert soon after recovery.
+
+**Limit:** the Windows check goes silent if the whole Windows server is down, so that time is not counted against the Linux to Windows target. `StorageServerDown` covers that case.
 
 ### Alert rules
 
-| Alert | Condition | Duration | Severity |
-|---|---|---|---|
-| `StorageMountDown` | Share does not answer | 30 s | Critical |
-| `StorageMountCheckStale` | No check result for 2 min | 1 min | Critical |
-| `StorageServerDown` | Windows metrics unreachable | 1 min | Critical |
-| `StorageMountNotWritable` | Share is readable but not writable | 1 min | Warning |
-| `ShareDiskAlmostFull` | Less than 15% free | 1 min | Warning |
-| `LinuxDiskAlmostFull` | Less than 15% free | 5 min | Warning |
-| `HighDiskLatency` | Writes average over 100 ms | 5 min | Warning |
+| Alert | Condition | Severity |
+|---|---|---|
+| `ServiceLevelAtRisk` | Budget used 14.4 times too fast over 1 hour and 5 minutes | Critical |
+| `ServiceLevelDegrading` | Budget used 6 times too fast over 6 hours and 30 minutes, for 15 min | Warning |
+| `StorageMountDown` | Connection does not answer for 30 s | Critical |
+| `StorageMountCheckStale` | No check result for 2 minutes | Critical |
+| `StorageServerDown` | Windows metrics unreachable for 1 min | Critical |
+| `StorageMountNotWritable` | Readable but not writable for 1 min | Warning |
+| `StorageMountSlow` | Check takes over 1 s, for 5 min | Warning |
+| `ShareDiskAlmostFull` | Less than 15% free for 1 min | Warning |
+| `LinuxDiskAlmostFull` | System disk below 15% free for 5 min | Warning |
+| `WindowsDiskSlow`, `LinuxDiskSlow` | Writes average over 100 ms for 5 min | Warning |
 
 - **Durations** filter out short spikes, at the cost of a slower alert.
 - **15% free** leaves time to act. On a very large volume, a fixed amount of free space or a time-to-full forecast may work better.
 - **100 ms** is a starting point well above the latency measured below. It should be tuned for each workload.
 - **Latency formula:** the increase in time spent on I/O divided by the increase in completed requests.
+- **Self-healing:** Windows starts its file-sharing service again when another program asks for it. In one test run the share returned after 32 seconds, before the outage alert was due. The outage test therefore disables the service while it runs.
 - **Inhibition:** Alertmanager holds back warnings that a lost mount or server already explains.
 
 **Tradeoff:** Prometheus runs on the Linux host it monitors, because the client's view of the mount is what users depend on. It goes down with that host. In production it would run separately, with an external check on Prometheus itself.
@@ -138,6 +155,9 @@ Disk usage alerts cannot catch this: when a mount disappears, its metrics disapp
 | Write latency on the shared disk | About 1 to 3 ms during the tests, 14 ms during a 300 MB write |
 | Time from first failed check to `StorageMountDown` | About 30 s |
 | Recovery after the share returned | Automatic, no manual mount |
+| Restart of both servers at the same time | Both connections and the monitoring returned alone |
+| 2 TB file on the XFS share | Full size and data past 1 TB visible from Windows |
+| Service level alert | Fired during the outage, cleared about 5 minutes after recovery |
 | Latency alert under real load | Not triggered on the servers; covered by a rule unit test |
 
 ## 3. Docker Networking, Secrets, Recovery and Limits

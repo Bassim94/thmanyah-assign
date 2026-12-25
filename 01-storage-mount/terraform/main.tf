@@ -2,10 +2,16 @@ locals {
   name       = "thmanyah-storage"
   windows_ip = "10.50.1.10"
   linux_ip   = "10.50.1.20"
-  src        = "${path.module}/.."
+
+  # svc_media: Windows account Linux connects with. svc_share: the reverse.
+  smb_accounts = toset(["svc_media", "svc_share"])
+  src          = "${path.module}/.."
 
   # Files placed on the Linux server at first boot.
   linux_files = {
+    "/opt/storage/create-xfs-volume.sh"                               = { src = "linux/create-xfs-volume.sh", mode = "0755" }
+    "/opt/storage/setup-share.sh"                                     = { src = "linux/setup-share.sh", mode = "0755" }
+    "/opt/storage/smb.conf"                                           = { src = "linux/smb.conf", mode = "0644" }
     "/opt/storage/setup-mount.sh"                                     = { src = "linux/setup-mount.sh", mode = "0755" }
     "/opt/storage/check-mount.sh"                                     = { src = "linux/check-mount.sh", mode = "0755" }
     "/etc/systemd/system/check-mount.service"                         = { src = "linux/check-mount.service", mode = "0644" }
@@ -38,9 +44,11 @@ locals {
         }))
       }]
     )
-    runcmd = [
-      ["/opt/storage/setup-mount.sh", local.windows_ip, var.aws_region, aws_ssm_parameter.smb_password.name],
-    ]
+    # Share first, then mount: each server waits for the other one's share.
+    runcmd = [join(" && ", [
+      "/opt/storage/setup-share.sh ${local.windows_ip} ${var.aws_region} ${aws_ssm_parameter.password["svc_share"].name}",
+      "/opt/storage/setup-mount.sh ${local.windows_ip} ${var.aws_region} ${aws_ssm_parameter.password["svc_media"].name}",
+    ])]
   }
 }
 
@@ -94,13 +102,13 @@ resource "aws_route_table_association" "this" {
 # SSM Session Manager, which only needs outbound HTTPS.
 resource "aws_security_group" "linux" {
   name        = "${local.name}-linux"
-  description = "Linux client: no inbound access"
+  description = "Linux server: SMB from the Windows server only"
   vpc_id      = aws_vpc.this.id
 }
 
 resource "aws_security_group" "windows" {
   name        = "${local.name}-windows"
-  description = "Windows file server: SMB and metrics from the Linux client only"
+  description = "Windows server: SMB and metrics from the Linux server only"
   vpc_id      = aws_vpc.this.id
 }
 
@@ -109,10 +117,19 @@ resource "aws_vpc_security_group_ingress_rule" "windows" {
 
   security_group_id            = aws_security_group.windows.id
   referenced_security_group_id = aws_security_group.linux.id
-  description                  = "${each.key} from the Linux client"
+  description                  = "${each.key} from the Linux server"
   ip_protocol                  = "tcp"
   from_port                    = each.value
   to_port                      = each.value
+}
+
+resource "aws_vpc_security_group_ingress_rule" "linux_smb" {
+  security_group_id            = aws_security_group.linux.id
+  referenced_security_group_id = aws_security_group.windows.id
+  description                  = "smb from the Windows server"
+  ip_protocol                  = "tcp"
+  from_port                    = 445
+  to_port                      = 445
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {
@@ -124,9 +141,11 @@ resource "aws_vpc_security_group_egress_rule" "all" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
-# --- SMB password: generated in memory, never written to Terraform state ---
+# --- SMB passwords, one per direction: generated in memory, never written to Terraform state ---
 
 ephemeral "random_password" "smb" {
+  for_each = local.smb_accounts
+
   length  = 32
   special = false
   # Guarantees Windows password complexity.
@@ -135,11 +154,13 @@ ephemeral "random_password" "smb" {
   min_numeric = 4
 }
 
-resource "aws_ssm_parameter" "smb_password" {
-  name             = "/${local.name}/smb-password"
-  description      = "Password of the svc_media SMB account"
+resource "aws_ssm_parameter" "password" {
+  for_each = local.smb_accounts
+
+  name             = "/${local.name}/${each.key}"
+  description      = "Password of the ${each.key} SMB account"
   type             = "SecureString"
-  value_wo         = ephemeral.random_password.smb.result
+  value_wo         = ephemeral.random_password.smb[each.key].result
   value_wo_version = 1
 }
 
@@ -174,7 +195,7 @@ data "aws_iam_policy_document" "server" {
 
   statement {
     actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.smb_password.arn]
+    resources = [for p in aws_ssm_parameter.password : p.arn]
   }
 
   dynamic "statement" {
@@ -233,9 +254,11 @@ resource "aws_instance" "windows" {
   user_data = join("\n", [
     "<powershell>",
     templatefile("${local.src}/windows/setup-share.ps1.tftpl", {
-      region         = var.aws_region
-      parameter_name = aws_ssm_parameter.smb_password.name
-      linux_ip       = local.linux_ip
+      region          = var.aws_region
+      media_parameter = aws_ssm_parameter.password["svc_media"].name
+      share_parameter = aws_ssm_parameter.password["svc_share"].name
+      linux_ip        = local.linux_ip
+      check_script    = file("${local.src}/windows/check-mount.ps1")
     }),
     "</powershell>",
   ])
@@ -282,6 +305,14 @@ resource "aws_instance" "linux" {
   root_block_device {
     volume_type = "gp3"
     volume_size = 20
+    encrypted   = true
+  }
+
+  # Formatted as XFS by create-xfs-volume.sh.
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_type = "gp3"
+    volume_size = var.xfs_volume_gb
     encrypted   = true
   }
 

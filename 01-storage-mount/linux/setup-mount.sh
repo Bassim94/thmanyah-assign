@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Configure the Linux client: persistent SMB mount, mount check and monitoring.
+# Direction 1, Windows to Linux: persistent SMB mount, mount check and monitoring.
 # Runs as root at first boot and is safe to run again.
 #
 # Usage: setup-mount.sh <windows-ip> <aws-region> <password-parameter-name>
@@ -12,8 +12,8 @@ MOUNT_POINT=/mnt/media
 CREDENTIALS=/etc/smb/media.cred
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q
-apt-get install -yq cifs-utils sysstat docker.io docker-compose-v2 xfsprogs
+apt-get -o DPkg::Lock::Timeout=300 update -q
+apt-get -o DPkg::Lock::Timeout=300 install -yq cifs-utils sysstat docker.io docker-compose-v2
 # The cifs module ships separately from the base AWS kernel on some Ubuntu builds.
 modprobe cifs 2>/dev/null || {
   apt-get install -yq "linux-modules-extra-$(uname -r)" linux-modules-extra-aws

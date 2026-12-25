@@ -1,6 +1,6 @@
 {
   "uid": "storage",
-  "title": "Storage mount",
+  "title": "Storage connections",
   "schemaVersion": 41,
   "refresh": "10s",
   "time": {
@@ -12,7 +12,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Mount status",
+      "title": "Windows to Linux",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -20,7 +20,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "targets": [
@@ -30,7 +30,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "storage_mount_up",
+          "expr": "storage_mount_up{direction=\"windows-to-linux\"}",
           "legendFormat": ""
         }
       ],
@@ -79,15 +79,15 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Share used",
+      "title": "Linux to Windows",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 6,
+        "x": 5,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "targets": [
@@ -97,27 +97,36 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - storage_mount_avail_bytes / (storage_mount_size_bytes > 0)",
+          "expr": "storage_mount_up{direction=\"linux-to-windows\"}",
           "legendFormat": ""
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN"
+                },
+                "1": {
+                  "text": "UP"
+                }
+              }
+            }
+          ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "red",
                 "value": null
               },
               {
-                "color": "orange",
-                "value": 0.85
-              },
-              {
-                "color": "red",
-                "value": 0.95
+                "color": "green",
+                "value": 1
               }
             ]
           }
@@ -137,15 +146,15 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Mount response time",
+      "title": "Availability, 30 days (target 99.9%)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
+        "x": 10,
         "y": 0,
-        "w": 6,
+        "w": 9,
         "h": 5
       },
       "targets": [
@@ -155,27 +164,33 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "storage_mount_probe_seconds",
-          "legendFormat": ""
+          "expr": "storage:availability:ratio_30d{direction=\"windows-to-linux\"}",
+          "legendFormat": "Windows to Linux"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "storage:availability:ratio_30d{direction=\"linux-to-windows\"}",
+          "legendFormat": "Linux to Windows"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
+          "unit": "percentunit",
+          "decimals": 2,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "red",
                 "value": null
               },
               {
-                "color": "orange",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 5
+                "color": "green",
+                "value": 0.999
               }
             ]
           }
@@ -189,7 +204,8 @@
           "calcs": [
             "lastNotNull"
           ]
-        }
+        },
+        "textMode": "value_and_name"
       }
     },
     {
@@ -201,9 +217,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 18,
+        "x": 19,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 5
       },
       "targets": [
@@ -249,7 +265,7 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Shared disk throughput (Windows)",
+      "title": "Connection response time",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -258,7 +274,7 @@
         "x": 0,
         "y": 5,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "targets": [
         {
@@ -267,8 +283,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(windows_logical_disk_read_bytes_total{volume=\"D:\"}[1m])",
-          "legendFormat": "read"
+          "expr": "storage_mount_probe_seconds{direction=\"windows-to-linux\"}",
+          "legendFormat": "Windows to Linux"
         },
         {
           "refId": "B",
@@ -276,51 +292,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(windows_logical_disk_write_bytes_total{volume=\"D:\"}[1m])",
-          "legendFormat": "write"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 6,
-      "type": "timeseries",
-      "title": "Shared disk latency (Windows)",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 5,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "rate(windows_logical_disk_read_seconds_total{volume=\"D:\"}[1m]) / (rate(windows_logical_disk_reads_total{volume=\"D:\"}[1m]) > 0)",
-          "legendFormat": "read"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "rate(windows_logical_disk_write_seconds_total{volume=\"D:\"}[1m]) / (rate(windows_logical_disk_writes_total{volume=\"D:\"}[1m]) > 0)",
-          "legendFormat": "write"
+          "expr": "storage_mount_probe_seconds{direction=\"linux-to-windows\"}",
+          "legendFormat": "Linux to Windows"
         }
       ],
       "fieldConfig": {
@@ -333,61 +306,18 @@
       "options": {}
     },
     {
-      "id": 7,
+      "id": 6,
       "type": "timeseries",
-      "title": "Share space used",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 13,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "storage_mount_size_bytes - storage_mount_avail_bytes",
-          "legendFormat": "used"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "storage_mount_size_bytes",
-          "legendFormat": "capacity"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Linux disk throughput",
+      "title": "Connection traffic",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 13,
+        "y": 5,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "targets": [
         {
@@ -396,8 +326,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(node_disk_read_bytes_total{device=~\"nvme.*|xvd.*\"}[1m])",
-          "legendFormat": "read {{device}}"
+          "expr": "rate(storage_mount_read_bytes_total[1m])",
+          "legendFormat": "Windows to Linux: read"
         },
         {
           "refId": "B",
@@ -405,8 +335,26 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(node_disk_written_bytes_total{device=~\"nvme.*|xvd.*\"}[1m])",
-          "legendFormat": "write {{device}}"
+          "expr": "rate(storage_mount_written_bytes_total[1m])",
+          "legendFormat": "Windows to Linux: write"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(windows_smbclient_read_bytes_total[1m]))",
+          "legendFormat": "Linux to Windows: read"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(windows_smbclient_write_bytes_total[1m]))",
+          "legendFormat": "Linux to Windows: write"
         }
       ],
       "fieldConfig": {
@@ -419,17 +367,17 @@
       "options": {}
     },
     {
-      "id": 9,
-      "type": "state-timeline",
-      "title": "Alert history",
+      "id": 7,
+      "type": "timeseries",
+      "title": "Disk throughput",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
-        "w": 24,
+        "y": 12,
+        "w": 12,
         "h": 7
       },
       "targets": [
@@ -439,8 +387,174 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (alertname) (ALERTS{alertstate=\"firing\"})",
-          "legendFormat": "{{alertname}}"
+          "expr": "rate(windows_logical_disk_read_bytes_total{volume=\"D:\"}[1m])",
+          "legendFormat": "Windows D: read"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "rate(windows_logical_disk_write_bytes_total{volume=\"D:\"}[1m])",
+          "legendFormat": "Windows D: write"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "rate(node_disk_read_bytes_total{device=~\"nvme.*\"}[1m])",
+          "legendFormat": "Linux {{device}} read"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "rate(node_disk_written_bytes_total{device=~\"nvme.*\"}[1m])",
+          "legendFormat": "Linux {{device}} write"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Disk latency",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "rate(windows_logical_disk_read_seconds_total{volume=\"D:\"}[1m]) / (rate(windows_logical_disk_reads_total{volume=\"D:\"}[1m]) > 0)",
+          "legendFormat": "Windows D: read"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "rate(windows_logical_disk_write_seconds_total{volume=\"D:\"}[1m]) / (rate(windows_logical_disk_writes_total{volume=\"D:\"}[1m]) > 0)",
+          "legendFormat": "Windows D: write"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "rate(node_disk_read_time_seconds_total{device=~\"nvme.*\"}[1m]) / (rate(node_disk_reads_completed_total{device=~\"nvme.*\"}[1m]) > 0)",
+          "legendFormat": "Linux {{device}} read"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "rate(node_disk_write_time_seconds_total{device=~\"nvme.*\"}[1m]) / (rate(node_disk_writes_completed_total{device=~\"nvme.*\"}[1m]) > 0)",
+          "legendFormat": "Linux {{device}} write"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Share space used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1 - storage_mount_avail_bytes{direction=\"windows-to-linux\"} / (storage_mount_size_bytes{direction=\"windows-to-linux\"} > 0)",
+          "legendFormat": "Windows to Linux"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1 - storage_mount_avail_bytes{direction=\"linux-to-windows\"} / (storage_mount_size_bytes{direction=\"linux-to-windows\"} > 0)",
+          "legendFormat": "Linux to Windows"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 10,
+      "type": "state-timeline",
+      "title": "Alert history",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (alertname, direction) (ALERTS{alertstate=\"firing\"})",
+          "legendFormat": "{{alertname}} {{direction}}"
         }
       ],
       "fieldConfig": {

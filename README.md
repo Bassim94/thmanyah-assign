@@ -5,13 +5,13 @@ Infrastructure and broadcast engineering assignment covering cross-platform stor
 ## Progress
 
 <!-- PROGRESS:START -->
-**Overall:** `███░░░░░░░░░░░░░░░░░` **17%** (8 of 46 requirements done)
+**Overall:** `████░░░░░░░░░░░░░░░░` **20%** (10 of 48 requirements done)
 
 **Demo video:** TBD
 
 | Task | Status | Priority | Requirements done |
 |---|---|---|---|
-| [01 - Windows ↔ Linux Storage Mount](01-storage-mount/) | 🟢 Done | High | 8 / 8 |
+| [01 - Windows ↔ Linux Storage Mount](01-storage-mount/) | 🟢 Done | High | 10 / 10 |
 | [02 - Multi-Container Docker Stack](02-docker-stack/) | ⚪ To Do | High | 0 / 9 |
 | [03 - MSSQL Setup, Backup and Restore](03-mssql-optional/) (optional) | ⚪ To Do | Low | 0 / 5 |
 | [04 - S3 Bucket Sync with Node-RED](04-s3-nodered-sync/) | ⚪ To Do | Medium | 0 / 6 |

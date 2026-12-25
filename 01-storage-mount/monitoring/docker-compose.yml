@@ -28,7 +28,7 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
-      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.time=35d  # covers the 30-day service level
       - --web.listen-address=127.0.0.1:9090
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro

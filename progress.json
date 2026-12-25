@@ -43,12 +43,22 @@
         },
         {
           "id": "01.7",
-          "title": "Configure alerting for disk and mount failures",
+          "title": "Configure alerts that protect a service level target",
           "status": "done"
         },
         {
           "id": "01.8",
-          "title": "Justify the filesystem choice for files larger than 1 TB",
+          "title": "Create a filesystem for files of 1 TB and justify the choice",
+          "status": "done"
+        },
+        {
+          "id": "01.9",
+          "title": "Repeat the connection in reverse, from Linux to Windows",
+          "status": "done"
+        },
+        {
+          "id": "01.10",
+          "title": "Document the connection steps for both directions",
           "status": "done"
         }
       ]
