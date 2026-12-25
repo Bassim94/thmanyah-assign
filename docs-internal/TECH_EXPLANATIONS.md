@@ -22,49 +22,123 @@ Each section is an outline, filled in as its task is built. `TBD` marks anything
 
 ### SMB/CIFS vs NFS
 
-| Criterion | SMB/CIFS | NFS |
+SMB is a file-sharing protocol native to Windows. NFS is its counterpart in the Unix world. "CIFS" strictly means the old SMB 1.0 dialect, but Linux still uses the name for its client, so `mount -t cifs` with `vers=3.1.1` is modern SMB.
+
+| Criterion | SMB 3.1.1 | NFS |
 |---|---|---|
-| Windows and Linux support | Built into Windows; Linux kernel client (`cifs`) | Native on Linux; an added role on Windows Server |
-| Authentication and permissions | Per user (NTLMv2 or Kerberos), Windows ACLs | Usually trusts client addresses and user IDs; Kerberos for real authentication |
-| Encryption | Built into SMB 3 | Kerberos (`krb5p`) or TLS on recent kernels |
-| Large sequential file performance | Good; multichannel can use several links | Good; often lighter between Linux hosts |
-| Behaviour when the server disappears | `soft` by default: calls return an error after a timeout | `hard` by default: calls wait until the server returns |
+| Windows support | Built in, client and server | Optional feature, depending on edition |
+| Linux support | `cifs-utils` client, Samba server | Built in |
+| Authentication | Per user, with a password or Kerberos | Client address and numeric user IDs by default; Kerberos for real user authentication |
+| Permissions | Windows ACLs | Unix modes and NFSv4 ACLs |
+| Encryption | Built into the protocol | Kerberos `krb5p`, or TLS on recent systems |
+| Ports | TCP 445 | TCP 2049 for NFSv4; NFSv3 needs more |
+
+**Decision: SMB 3.1.1.** One side is Windows, where SMB is native. It gives per-user authentication and encryption without a Kerberos domain, and needs a single port.
+
+**Tradeoff:** encryption costs CPU, and the mount presents all files as one Linux owner and group. Between Linux hosts only, NFS would be simpler and the better choice.
 
 ### Persistent mounts
 
-- `/etc/fstab` fields: source, mount point, type, options, dump, check order. The last two are 0 because a network share is not dumped or checked locally. Options used: `vers=3.1.1` and `seal` (encryption), plus fixed ownership and modes, because the share does not carry Linux permissions.
-- Boot ordering: `_netdev` waits for the network, `nofail` lets the server boot without the share, and `x-systemd.automount` mounts on first access. The automount also restores the mount after an outage.
-- Credential storage: a root-only file (mode 600) referenced from `fstab`, which every user can read. The password comes from AWS Parameter Store.
+| fstab option | Why it is there |
+|---|---|
+| `credentials=` | Keeps the password out of `/etc/fstab`, which every user can read |
+| `vers=3.1.1` | Refuses fallback to an older dialect |
+| `seal` | Encrypts traffic |
+| `uid`, `gid`, `file_mode`, `dir_mode` | Sets the Linux owner and permissions, which the share does not carry |
+| `_netdev` | Marks the mount as dependent on the network |
+| `nofail` | A missing server does not block boot |
+| `x-systemd.automount` | Mounts on first access, and retries later if the server was down |
+
+The last option matters most. With `nofail` alone, if Windows starts after Linux the mount fails once and stays missing.
 
 ### Filesystems for files larger than 1 TB
 
+All four filesystems support files over 1 TB. The choice therefore rests on behaviour, not on the limit.
+
 | Criterion | XFS | ext4 | NTFS | ReFS |
 |---|---|---|---|---|
-| Maximum file size | 8 EiB | 16 TiB (4 KiB blocks) | 8 PB on Server 2019 and later (2 MB clusters) | 35 PB |
-| Large sequential writes | Strong; parallel allocation groups | Good | Good with 64 KiB clusters | Good; copy-on-write |
-| Integrity and repair | Metadata checksums, `xfs_repair` offline | Metadata checksums, `e2fsck` offline | Journal, `chkdsk` | Metadata checksums, optional data checksums |
-| Grow and shrink | Grow online; no practical shrink | Grow online; shrink offline | Both online | Grow only |
+| Maximum file size | 8 EiB | 16 TiB with 4 KB blocks | Depends on cluster size: 16 TB at 4 KB, 256 TB at 64 KB | 35 PB |
+| Parallel writes | Independent allocation groups | Good, but less parallel | Good | Good |
+| Integrity | Metadata checksums | Metadata checksums | Journal, no data checksums | Metadata checksums, optional for data |
+| Grow online | Yes | Yes | Yes | Yes |
+| Shrink | Not in practice | Offline only | Yes, within limits | No |
 
-**Decision and justification:** SMB 3.1.1 for the share, because one side is Windows and it brings authentication and encryption with it. XFS for Linux storage holding files over 1 TB: ext4 stops at 16 TiB per file, and XFS is built for large parallel sequential writes. The cost is that a volume cannot practically be shrunk, so start small and grow. The lab share itself is on NTFS because Windows owns that disk.
+**XFS over ext4 on Linux**
+
+- It divides the disk into allocation groups that work independently, which suits several large streams at once.
+- It creates inodes as needed, so a large volume does not reserve a fixed number up front.
+- Its file size limit is far above ext4's 16 TiB, which leaves room for growth.
+
+**Tradeoff:** XFS cannot be shrunk in practice, so volumes should start small and grow. ext4 also handles large files well and remains a sound choice for general system disks. The benefit for this workload has not been benchmarked here.
+
+**NTFS or ReFS on Windows**
+
+- **NTFS** is the default: it can boot, and supports quotas, file compression and the widest range of software.
+- **ReFS** suits dedicated data volumes. It can detect corruption, and can repair it when paired with redundant Storage Spaces. It cannot be used as an ordinary boot volume in Server 2022, and lacks some NTFS features.
+- The share in this task is on NTFS with 64 KB clusters, which reduces allocation overhead for large files and raises the NTFS limits. Small files waste more space.
+
+### Proving the size limit cheaply
+
+A sparse file has a large apparent size but only uses blocks that hold data. The test creates a 2 TB sparse file on a 1 GB XFS volume, then writes and reads real data beyond the 1 TB point. This proves addressing beyond 1 TB. It does not prove performance or behaviour with 1 TB of real data. The test covers XFS only.
+
+### Likely questions
+
+- **Why not SMB 1.0?** It is obsolete and insecure, and modern Windows disables it by default.
+- **What happens if Windows goes down?** Access to the share returns errors after a timeout, boot is unaffected, the mount alert fires, and the mount returns by itself.
+- **Why does the credentials file still hold plain text?** Linux needs the password at boot. It is generated during deployment and copied from AWS Parameter Store. Root-only permissions and a dedicated low-privilege account limit the exposure. In a domain, Kerberos would remove it.
 
 ## 2. Monitoring and Alerting
 
 *Task 01*
 
-- `df`: `df -h` shows capacity and `df -i` shows inodes. A disk can refuse new files with space left if its inodes run out.
-- `iostat -xz 1`: `rkB/s` and `wkB/s` are throughput, `r_await` and `w_await` latency, `aqu-sz` queue depth. `%util` near 100 does not mean saturated on SSDs, which serve requests in parallel, so latency is the better signal.
-- Detecting a stale or missing mount: a mount can be listed but frozen, so the check reads and writes through it with a time limit. A second alert fires if the check itself stops reporting.
-- Prometheus: pulls metrics from each exporter every 15 seconds and evaluates the alert rules. `for` makes a condition last before it fires, which avoids alerts on brief blips.
-- Grafana: reads from Prometheus. The data source and dashboard are files, so a rebuilt server gets the same view.
-- Alertmanager: groups related alerts, sends them to Amazon SNS and holds back warnings that a lost mount or server already explains. Silences mute alerts during planned work.
+| Tool | Question it answers | Limitation |
+|---|---|---|
+| `df -h`, `df -i` | How full is it, in space and inodes? | Only this moment |
+| `iostat -xz` | Is the disk slow or queueing? | First report averages since boot |
+| `iotop` | Which process is causing it? | Needs root, no history |
+| Node Exporter | Exposes the same data as metrics | Stores nothing |
+| Prometheus | Stores history and evaluates rules | Does not notify |
+| Alertmanager | Groups, silences and routes alerts | Needs a receiver to reach anyone |
+| Grafana | Dashboards, provisioned from files | Shows data, stores none |
+
+### Reading iostat
+
+- `r_await`, `w_await`: average milliseconds per request, including time in the queue. This is what applications feel.
+- `aqu-sz`: average queue depth. When it rises together with latency, the disk cannot keep up.
+- `%util`: time with at least one request active. SSDs serve many requests in parallel, so 100% does not prove saturation.
+
+### Detecting a missing mount
+
+Disk usage alerts cannot catch this: when a mount disappears, its metrics disappear too, and a rule with no data never fires. A small script therefore reports 1 or 0 for the mount every 15 seconds, after reading and writing through it with a time limit. This also catches a mount that is listed but frozen. A separate alert covers the script itself going silent.
+
+### Alert rules
 
 | Alert | Condition | Duration | Severity |
 |---|---|---|---|
-| Disk nearly full | Less than 15% free | 1 min (share), 5 min (Linux) | Warning |
-| Mount unavailable | Read through the mount fails | 30 s | Critical |
-| High disk latency | Writes average over 100 ms | 5 min | Warning |
+| `StorageMountDown` | Share does not answer | 30 s | Critical |
+| `StorageMountCheckStale` | No check result for 2 min | 1 min | Critical |
+| `StorageServerDown` | Windows metrics unreachable | 1 min | Critical |
+| `StorageMountNotWritable` | Share is readable but not writable | 1 min | Warning |
+| `ShareDiskAlmostFull` | Less than 15% free | 1 min | Warning |
+| `LinuxDiskAlmostFull` | Less than 15% free | 5 min | Warning |
+| `HighDiskLatency` | Writes average over 100 ms | 5 min | Warning |
 
-**Decision and justification:** Prometheus, Alertmanager and Grafana on the Linux client, because the client's view of the mount is what users depend on. The limit is that this server cannot report its own failure; production would add an external check.
+- **Durations** filter out short spikes, at the cost of a slower alert.
+- **15% free** leaves time to act. On a very large volume, a fixed amount of free space or a time-to-full forecast may work better.
+- **100 ms** is a starting point well above the latency measured below. It should be tuned for each workload.
+- **Latency formula:** the increase in time spent on I/O divided by the increase in completed requests.
+- **Inhibition:** Alertmanager holds back warnings that a lost mount or server already explains.
+
+**Tradeoff:** Prometheus runs on the Linux host it monitors, because the client's view of the mount is what users depend on. It goes down with that host. In production it would run separately, with an external check on Prometheus itself.
+
+### Measured results
+
+| Test | Result |
+|---|---|
+| Write latency on the shared disk | About 1 to 3 ms during the tests, 14 ms during a 300 MB write |
+| Time from first failed check to `StorageMountDown` | About 30 s |
+| Recovery after the share returned | Automatic, no manual mount |
+| Latency alert under real load | Not triggered on the servers; covered by a rule unit test |
 
 ## 3. Docker Networking, Secrets, Recovery and Limits
 
