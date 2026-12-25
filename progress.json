@@ -1,0 +1,286 @@
+{
+  "project": "thmanyah-assign",
+  "tasks": [
+    {
+      "id": "01",
+      "title": "Windows ↔ Linux Storage Mount",
+      "folder": "01-storage-mount",
+      "status": "todo",
+      "priority": "high",
+      "optional": false,
+      "notes": "",
+      "subtasks": [
+        {
+          "id": "01.1",
+          "title": "Simulate a storage mount between Windows and Linux",
+          "status": "todo"
+        },
+        {
+          "id": "01.2",
+          "title": "Compare and select the sharing protocol (SMB/CIFS vs NFS)",
+          "status": "todo"
+        },
+        {
+          "id": "01.3",
+          "title": "Configure a persistent mount through /etc/fstab",
+          "status": "todo"
+        },
+        {
+          "id": "01.4",
+          "title": "Verify the mount survives a reboot",
+          "status": "todo"
+        },
+        {
+          "id": "01.5",
+          "title": "Monitor disk usage and disk I/O",
+          "status": "todo"
+        },
+        {
+          "id": "01.6",
+          "title": "Monitor mount availability",
+          "status": "todo"
+        },
+        {
+          "id": "01.7",
+          "title": "Configure alerting for disk and mount failures",
+          "status": "todo"
+        },
+        {
+          "id": "01.8",
+          "title": "Justify the filesystem choice for files larger than 1 TB",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "title": "Multi-Container Docker Stack",
+      "folder": "02-docker-stack",
+      "status": "todo",
+      "priority": "high",
+      "optional": false,
+      "notes": "",
+      "subtasks": [
+        {
+          "id": "02.1",
+          "title": "Create a private Docker network for the stack",
+          "status": "todo"
+        },
+        {
+          "id": "02.2",
+          "title": "Deploy the database container with persistent storage",
+          "status": "todo"
+        },
+        {
+          "id": "02.3",
+          "title": "Deploy the backend container connected to the database",
+          "status": "todo"
+        },
+        {
+          "id": "02.4",
+          "title": "Deploy the frontend container",
+          "status": "todo"
+        },
+        {
+          "id": "02.5",
+          "title": "Configure the reverse proxy as the entry point",
+          "status": "todo"
+        },
+        {
+          "id": "02.6",
+          "title": "Automate stack deployment",
+          "status": "todo"
+        },
+        {
+          "id": "02.7",
+          "title": "Manage environment variables and secrets outside version control",
+          "status": "todo"
+        },
+        {
+          "id": "02.8",
+          "title": "Implement and test failure recovery (health checks, restart policies)",
+          "status": "todo"
+        },
+        {
+          "id": "02.9",
+          "title": "Define CPU, RAM and storage allocation per container",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "title": "MSSQL Setup, Backup and Restore",
+      "folder": "03-mssql-optional",
+      "status": "todo",
+      "priority": "low",
+      "optional": true,
+      "notes": "",
+      "subtasks": [
+        {
+          "id": "03.1",
+          "title": "Set up the MSSQL instance",
+          "status": "todo"
+        },
+        {
+          "id": "03.2",
+          "title": "Create the database and tables",
+          "status": "todo"
+        },
+        {
+          "id": "03.3",
+          "title": "Insert sample data",
+          "status": "todo"
+        },
+        {
+          "id": "03.4",
+          "title": "Automate database backups",
+          "status": "todo"
+        },
+        {
+          "id": "03.5",
+          "title": "Restore a backup and verify data integrity",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "title": "S3 Bucket Sync with Node-RED",
+      "folder": "04-s3-nodered-sync",
+      "status": "todo",
+      "priority": "medium",
+      "optional": false,
+      "notes": "",
+      "subtasks": [
+        {
+          "id": "04.1",
+          "title": "Prepare source and destination S3 buckets",
+          "status": "todo"
+        },
+        {
+          "id": "04.2",
+          "title": "Build the copy workflow (Node-RED flow or script)",
+          "status": "todo"
+        },
+        {
+          "id": "04.3",
+          "title": "Implement Multi-Part Upload for large files",
+          "status": "todo"
+        },
+        {
+          "id": "04.4",
+          "title": "Document and handle maximum upload limits",
+          "status": "todo"
+        },
+        {
+          "id": "04.5",
+          "title": "Produce structured logs for each transfer",
+          "status": "todo"
+        },
+        {
+          "id": "04.6",
+          "title": "Verify copied files against the source",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "title": "Terraform and Ansible Infrastructure",
+      "folder": "05-terraform-ansible",
+      "status": "todo",
+      "priority": "high",
+      "optional": false,
+      "notes": "",
+      "subtasks": [
+        {
+          "id": "05.1",
+          "title": "Provision three VPCs with Terraform (Public, Apps, DBs)",
+          "status": "todo"
+        },
+        {
+          "id": "05.2",
+          "title": "Design the subnetting and CIDR plan",
+          "status": "todo"
+        },
+        {
+          "id": "05.3",
+          "title": "Configure routing and connectivity between VPCs",
+          "status": "todo"
+        },
+        {
+          "id": "05.4",
+          "title": "Implement the 3-tier architecture",
+          "status": "todo"
+        },
+        {
+          "id": "05.5",
+          "title": "Restrict traffic between tiers",
+          "status": "todo"
+        },
+        {
+          "id": "05.6",
+          "title": "Provide VPN access to internal servers",
+          "status": "todo"
+        },
+        {
+          "id": "05.7",
+          "title": "Configure servers with Ansible",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "title": "AWS Elemental Broadcast Pipeline",
+      "folder": "06-aws-elemental-broadcast",
+      "status": "todo",
+      "priority": "high",
+      "optional": false,
+      "notes": "",
+      "subtasks": [
+        {
+          "id": "06.1",
+          "title": "Configure OBS or vMix as the contribution encoder",
+          "status": "todo"
+        },
+        {
+          "id": "06.2",
+          "title": "Deliver the feed to AWS Elemental",
+          "status": "todo"
+        },
+        {
+          "id": "06.3",
+          "title": "Output Full HD 1080p video",
+          "status": "todo"
+        },
+        {
+          "id": "06.4",
+          "title": "Set video bitrate to at least 12 Mbps",
+          "status": "todo"
+        },
+        {
+          "id": "06.5",
+          "title": "Set audio bitrate to 192 kbps",
+          "status": "todo"
+        },
+        {
+          "id": "06.6",
+          "title": "Encode video with HEVC (H.265)",
+          "status": "todo"
+        },
+        {
+          "id": "06.7",
+          "title": "Calculate bits per pixel (BPP) for the selected settings",
+          "status": "todo"
+        },
+        {
+          "id": "06.8",
+          "title": "Record the output to S3 as .mxf or .ts",
+          "status": "todo"
+        }
+      ]
+    }
+  ]
+}
