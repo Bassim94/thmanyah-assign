@@ -41,6 +41,7 @@ The link and status appear under [Progress](#progress). Recording notes are in [
 | [`05-terraform-ansible/`](05-terraform-ansible/) | Three VPCs, 3-tier network, VPN and server configuration |
 | [`06-aws-elemental-broadcast/`](06-aws-elemental-broadcast/) | OBS/vMix to AWS Elemental, recorded to S3 |
 | [`dashboard/`](dashboard/) | Progress dashboard |
+| [`issues-faced/`](issues-faced/) | Main problems met in each task and how they were solved |
 | `docs-internal/` | Technology notes and engineering justifications |
 | [`report/`](report/) | Final report, screenshots, diagrams and demo video notes |
 | [`scripts/`](scripts/) | Progress sync and validation |
