@@ -164,23 +164,59 @@ Disk usage alerts cannot catch this: when a mount disappears, its metrics disapp
 
 *Task 02*
 
-- User-defined bridge networks and internal DNS: TBD
-- Published ports vs internal-only services: TBD
-- Reverse proxy role: TBD
-- Environment variables vs mounted secrets: TBD
-- Health checks, start order and restart policies: TBD
-- Why an unhealthy container is not the same as a stopped one: TBD
-- cgroups: how CPU and memory limits are enforced: TBD
-- OOM behaviour and exit code 137: TBD
+### Networks and the reverse proxy
+
+- **User-defined bridge network:** a private virtual switch. Containers on it find each other by service name through Docker's DNS at `127.0.0.11`. The default bridge has no such names.
+- **Internal network:** a bridge with no route out. The database and backend cannot reach the internet, and nothing outside can reach them.
+- **Published port:** opens a port on the computer. Only the proxy has one, bound to `127.0.0.1`. Without that address, Docker would accept connections from the whole network. `EXPOSE` in a Dockerfile only documents a port and opens nothing.
+- **Reverse proxy:** one entry point that sends `/` to the frontend and `/api/` to the backend. The browser sees one address, so no CORS rules are needed. HTTPS, logging and size limits have one place.
+- **DNS caching:** Nginx normally looks a name up once at startup. A container that returns with a new address would then be unreachable. Using a variable in `proxy_pass` with `resolver ... valid=5s` makes it look the name up again.
+
+### Environment variables or mounted secrets
+
+Environment variables suit settings. They are visible in `docker inspect`, passed to every child process and often printed in crash reports. Secrets are mounted as files under `/run/secrets`, only in the containers that list them.
+
+**Limit:** with Compose, a secret is still a plain file on the computer. Encryption at rest needs Docker Swarm secrets or an external secret manager.
+
+### Health checks, start order and restart policies
+
+- **`restart: always` or `unless-stopped`:** both restart after a crash and after a reboot. `unless-stopped` stays down if someone stopped the container by hand, including with `docker kill`. `always` returns when Docker starts again.
+- **Start order:** `depends_on` with `service_healthy` works only when Compose starts the stack. After a reboot Docker starts all containers together, so each one must cope with missing neighbours.
+- **Unhealthy is not stopped:** Docker marks a container as unhealthy and does nothing else. Swarm and Kubernetes replace it, Compose does not. Here the health check kills the frozen process. The small init process then exits, and the restart policy takes over. A separate "autoheal" container would need the Docker socket, which gives full control of the computer.
+- **Live or ready:** live means the process answers. Ready means it can also use the database. Only live decides a restart, because restarting the backend does not fix a database.
+- **Reconnecting:** the connection pool doubles its delay after each failed attempt for up to 5 minutes. A limit of 5 seconds makes the next request connect at once instead.
+
+### Running out of memory
+
+- **Control groups (cgroups)** are the kernel feature behind the limits. `memory.max` is a hard limit. `cpu.max` pauses a container that has used its share, so it becomes slower but does not stop.
+- **Out of memory in one container:** the kernel kills a process in that container with signal 9. The exit code is 137, which is 128 + 9.
+- **Out of memory on the whole computer:** the kernel picks a victim by score. `oom_score_adj: -500` makes the database one of the last choices.
+- **Swap** is turned off for the containers by setting `memswap_limit` equal to `mem_limit`. A container that swaps slows the disk for everyone.
+
+### Surviving a power cut
+
+PostgreSQL writes each change to its write-ahead log and flushes it to disk before it confirms the commit. After a crash it replays the log. This protects confirmed changes only. In the crash test a few items were saved without the client receiving the answer, so a client that retries can create duplicates.
+
+A log cannot replace a lost disk. That needs a backup, and changes made after the newest backup are lost: up to 6 hours here. Continuous archiving of the log would reduce that to minutes or less.
+
+### Resource allocation
 
 | Service | CPU | RAM | Storage | Reasoning |
 |---|---|---|---|---|
-| Database | TBD | TBD | TBD | TBD |
-| Backend | TBD | TBD | TBD | TBD |
-| Frontend | TBD | TBD | TBD | TBD |
-| Reverse proxy | TBD | TBD | TBD | TBD |
+| Database | 1.0 | 512 MB | Volume | 128 MB shared cache, plus memory for up to 40 connections |
+| Backend | 0.5 | 256 MB | None | Python uses about 65 MB idle and 110 MB under load |
+| Frontend | 0.25 | 64 MB | None | Static files only |
+| Reverse proxy | 0.5 | 64 MB | None | Light, but every request passes through it |
+| Backup | 0.25 | 128 MB | Volume | Works briefly and has the lowest priority |
 
-**Decision and justification:** TBD
+**Decision and justification:** measure first, then set each RAM limit to at least twice the highest use. In the load test the backend reached its CPU limit first, at about 190 requests per second. To serve more, raise its CPU limit or run more copies behind the proxy.
+
+### Likely questions
+
+- **Why not one container for everything?** Each part can fail, restart, update and be limited alone.
+- **Why Nginx and not Traefik?** The routes are fixed. Traefik finds containers through the Docker socket, which is a security risk that brings no benefit here.
+- **Why is the root filesystem read-only?** An attacker or a bug cannot change the program, and data can only go to a volume.
+- **What is missing for production?** HTTPS, backups on another machine, monitoring as in Task 01, and more than one server.
 
 ## 4. MSSQL Backup and Restore
 

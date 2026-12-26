@@ -67,7 +67,7 @@
       "id": "02",
       "title": "Multi-Container Docker Stack",
       "folder": "02-docker-stack",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "optional": false,
       "notes": "",
@@ -75,47 +75,47 @@
         {
           "id": "02.1",
           "title": "Create a private Docker network for the stack",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "02.2",
           "title": "Deploy the database container with persistent storage",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "02.3",
           "title": "Deploy the backend container connected to the database",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "02.4",
           "title": "Deploy the frontend container",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "02.5",
           "title": "Configure the reverse proxy as the entry point",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "02.6",
           "title": "Automate stack deployment",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "02.7",
           "title": "Manage environment variables and secrets outside version control",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "02.8",
           "title": "Implement and test failure recovery (health checks, restart policies)",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "02.9",
           "title": "Define CPU, RAM and storage allocation per container",
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

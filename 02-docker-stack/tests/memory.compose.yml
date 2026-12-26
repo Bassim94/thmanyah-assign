@@ -1,0 +1,6 @@
+# Added by the memory test so that the API can run out of memory on request.
+services:
+  backend:
+    command: ["uvicorn", "memory_fault:app", "--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      - ./tests/memory_fault.py:/app/memory_fault.py:ro

@@ -1,0 +1,189 @@
+# Database, backend, frontend and reverse proxy on private Docker networks.
+# Start it with: python stack.py up
+name: media-stack
+
+x-common: &common
+  # Start again after a crash, and whenever Docker or the computer starts.
+  restart: always
+  # A small first process that passes on signals and lets the container exit
+  # when the application dies.
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+
+services:
+  db:
+    <<: *common
+    build: ./db
+    image: media-stack/db:1.0
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - max_connections=40
+    environment:
+      POSTGRES_DB: ${DB_NAME:?run "python stack.py up" first}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+      APP_USER: ${DB_USER:?run "python stack.py up" first}
+    secrets: [db_admin_password, db_app_password]
+    networks: [data]
+    volumes:
+      - db-data:/var/lib/postgresql
+    tmpfs:
+      - /tmp:size=16m
+      - /var/run/postgresql:size=1m,mode=1777
+    healthcheck:
+      # Checked over TCP because the first-start setup only uses the local socket.
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
+      start_interval: 1s
+    stop_grace_period: 60s
+    cpus: 1.0
+    cpu_shares: 2048
+    mem_limit: 512m
+    memswap_limit: 512m
+    mem_reservation: 256m
+    shm_size: 64m
+    pids_limit: 100
+    # If the whole host runs out of RAM, Linux stops the database last.
+    oom_score_adj: -500
+
+  backend:
+    <<: *common
+    build: ./backend
+    image: media-stack/backend:1.0
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_app_password]
+    networks: [app, data]
+    depends_on:
+      db: {condition: service_healthy}
+    tmpfs:
+      - /tmp:size=16m
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py"]
+      interval: 5s
+      timeout: 5s
+      retries: 2
+      start_period: 20s
+      start_interval: 1s
+    cpus: 0.5
+    cpu_shares: 1024
+    mem_limit: 256m
+    memswap_limit: 256m
+    mem_reservation: 96m
+    pids_limit: 100
+
+  frontend:
+    <<: *common
+    build: ./frontend
+    image: media-stack/frontend:1.0
+    networks: [app]
+    tmpfs:
+      - /tmp:size=16m
+    healthcheck:
+      # Asks for the real page, so a page that cannot be opened is unhealthy.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    cpus: 0.25
+    cpu_shares: 512
+    mem_limit: 64m
+    memswap_limit: 64m
+    mem_reservation: 16m
+    pids_limit: 50
+
+  proxy:
+    <<: *common
+    build: ./proxy
+    image: media-stack/proxy:1.0
+    networks: [edge, app]
+    # The only published port. It accepts connections from this computer only.
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+    depends_on:
+      backend: {condition: service_healthy}
+      frontend: {condition: service_healthy}
+    tmpfs:
+      - /tmp:size=32m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    cpus: 0.5
+    cpu_shares: 1024
+    mem_limit: 64m
+    memswap_limit: 64m
+    mem_reservation: 16m
+    pids_limit: 50
+
+  backup:
+    <<: *common
+    image: media-stack/db:1.0
+    pull_policy: never
+    entrypoint: ["backup.sh"]
+    command: ["loop"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: ${DB_NAME}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-6}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+    secrets: [db_admin_password]
+    networks: [data]
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - backups:/backups
+    tmpfs:
+      - /tmp:size=16m
+      - /var/lib/postgresql:size=1m
+    healthcheck:
+      test: ["CMD", "backup.sh", "check"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+    cpus: 0.25
+    cpu_shares: 256
+    mem_limit: 128m
+    memswap_limit: 128m
+    mem_reservation: 16m
+    pids_limit: 50
+
+networks:
+  # Lets the published port reach the proxy. Nothing else is connected to it.
+  edge:
+  # Internal networks have no route to the internet or to the host's network.
+  app:
+    internal: true
+  data:
+    internal: true
+
+volumes:
+  db-data:
+  backups:
+
+secrets:
+  db_admin_password:
+    file: ./secrets/db_admin_password
+  db_app_password:
+    file: ./secrets/db_app_password

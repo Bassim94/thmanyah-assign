@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Media library</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Media library</h1>
+      <p id="total"></p>
+    </header>
+
+    <dl id="services" aria-live="polite">
+      <div data-service="proxy"><dt>Proxy</dt><dd></dd></div>
+      <div data-service="api"><dt>Backend</dt><dd></dd></div>
+      <div data-service="db"><dt>Database</dt><dd></dd></div>
+    </dl>
+
+    <form id="add">
+      <label>Title <input name="title" required maxlength="200" autocomplete="off"></label>
+      <label>Type
+        <select name="kind">
+          <option value="video">Video</option>
+          <option value="audio">Audio</option>
+          <option value="image">Image</option>
+        </select>
+      </label>
+      <button>Add</button>
+    </form>
+    <p id="message" role="alert"></p>
+
+    <table>
+      <thead><tr><th>Title</th><th>Type</th><th>Added</th><th></th></tr></thead>
+      <tbody id="assets"></tbody>
+    </table>
+  </main>
+</body>
+</html>
