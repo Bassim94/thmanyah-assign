@@ -159,7 +159,7 @@
       "id": "04",
       "title": "S3 Bucket Sync with Node-RED",
       "folder": "04-s3-nodered-sync",
-      "status": "todo",
+      "status": "done",
       "priority": "medium",
       "optional": false,
       "notes": "",
@@ -167,32 +167,32 @@
         {
           "id": "04.1",
           "title": "Prepare source and destination S3 buckets",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "04.2",
           "title": "Build the copy workflow (Node-RED flow or script)",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "04.3",
           "title": "Implement Multi-Part Upload for large files",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "04.4",
           "title": "Document and handle maximum upload limits",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "04.5",
           "title": "Produce structured logs for each transfer",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "04.6",
           "title": "Verify copied files against the source",
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

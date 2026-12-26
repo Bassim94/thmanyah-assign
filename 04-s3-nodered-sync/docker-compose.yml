@@ -1,0 +1,55 @@
+# Node-RED, which copies files between two S3 buckets.
+# Start it with: python sync.py up
+name: s3-sync
+
+services:
+  node-red:
+    build: ./node-red
+    image: s3-sync/node-red:1.0
+    restart: always
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      AWS_REGION: ${AWS_REGION:?run "python sync.py up" first}
+      SOURCE_BUCKET: ${SOURCE_BUCKET:?run "python sync.py up" first}
+      DESTINATION_BUCKET: ${DESTINATION_BUCKET:?run "python sync.py up" first}
+      CREDENTIALS_FILE: /run/secrets/aws_credentials
+      LOG_DIR: /logs
+    secrets: [aws_credentials, editor_password]
+    # The editor accepts connections from this computer only.
+    ports:
+      - "127.0.0.1:1880:1880"
+    volumes:
+      # Changes made in the editor are saved to this folder, so Git sees them.
+      - ./node-red/flow:/flow
+      - data:/data
+      - logs:/logs
+    tmpfs:
+      - /tmp:size=16m
+    healthcheck:
+      # Healthy means that the last look at both buckets worked.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1880/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+      start_interval: 2s
+    cpus: 1.0
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 100
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+
+volumes:
+  data:
+  logs:
+
+secrets:
+  aws_credentials:
+    file: ./secrets/aws_credentials
+  editor_password:
+    file: ./secrets/editor_password
