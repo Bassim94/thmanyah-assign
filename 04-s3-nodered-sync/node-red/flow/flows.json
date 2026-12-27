@@ -1,0 +1,335 @@
+[
+    {
+        "id": "s3-copy",
+        "type": "tab",
+        "label": "S3 copy",
+        "disabled": false,
+        "info": "Copies new and changed files from the source bucket to the destination bucket.\n\nThe functions are in node-red/s3-copy.js."
+    },
+    {
+        "id": "about-start",
+        "type": "comment",
+        "z": "s3-copy",
+        "name": "1. Look for new files",
+        "info": "",
+        "x": 150,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "about-copy",
+        "type": "comment",
+        "z": "s3-copy",
+        "name": "2. Copy by size",
+        "info": "",
+        "x": 620,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "about-check",
+        "type": "comment",
+        "z": "s3-copy",
+        "name": "3. Check and log",
+        "info": "",
+        "x": 880,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "every-minute",
+        "type": "inject",
+        "z": "s3-copy",
+        "name": "Every minute",
+        "props": [],
+        "repeat": "60",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "1",
+        "topic": "",
+        "x": 150,
+        "y": 140,
+        "wires": [
+            [
+                "find"
+            ]
+        ]
+    },
+    {
+        "id": "sync-request",
+        "type": "http in",
+        "z": "s3-copy",
+        "name": "POST /sync",
+        "url": "/sync",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 220,
+        "wires": [
+            [
+                "find",
+                "sync-answer"
+            ]
+        ]
+    },
+    {
+        "id": "sync-answer",
+        "type": "http response",
+        "z": "s3-copy",
+        "name": "Accepted",
+        "statusCode": "202",
+        "headers": {},
+        "x": 340,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "find",
+        "type": "function",
+        "z": "s3-copy",
+        "name": "Find new files",
+        "func": "const s3copy = global.get(\"s3copy\");\nconst files = await s3copy.findNewFiles();\nconst { ok } = s3copy.health();\nnode.status({ fill: ok ? \"green\" : \"red\", shape: \"dot\", text: ok ? `${files.length} new` : \"cannot read the buckets\" });\nreturn [files.map((file) => ({ file }))];",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "global.get(\"s3copy\").start();",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 140,
+        "wires": [
+            [
+                "plan"
+            ]
+        ]
+    },
+    {
+        "id": "plan",
+        "type": "function",
+        "z": "s3-copy",
+        "name": "Plan the parts",
+        "func": "msg.plan = global.get(\"s3copy\").planCopy(msg.file.size);\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 200,
+        "wires": [
+            [
+                "by-size"
+            ]
+        ]
+    },
+    {
+        "id": "by-size",
+        "type": "switch",
+        "z": "s3-copy",
+        "name": "How large?",
+        "property": "plan.method",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "single",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "multipart",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "rejected",
+                "vt": "str"
+            }
+        ],
+        "checkall": "false",
+        "repair": false,
+        "outputs": 3,
+        "x": 510,
+        "y": 200,
+        "wires": [
+            [
+                "copy-single"
+            ],
+            [
+                "copy-multipart"
+            ],
+            [
+                "log"
+            ]
+        ]
+    },
+    {
+        "id": "copy-single",
+        "type": "function",
+        "z": "s3-copy",
+        "name": "Copy in one request",
+        "func": "msg.seconds = await global.get(\"s3copy\").copySingle(msg.file);\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 700,
+        "y": 140,
+        "wires": [
+            [
+                "verify"
+            ]
+        ]
+    },
+    {
+        "id": "copy-multipart",
+        "type": "function",
+        "z": "s3-copy",
+        "name": "Multi-Part copy",
+        "func": "msg.seconds = await global.get(\"s3copy\").copyMultipart(msg.file, msg.plan, (done, all) => {\n    node.status({ fill: done < all ? \"blue\" : \"green\", shape: \"dot\", text: `${done} of ${all} parts` });\n});\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 690,
+        "y": 200,
+        "wires": [
+            [
+                "verify"
+            ]
+        ]
+    },
+    {
+        "id": "verify",
+        "type": "function",
+        "z": "s3-copy",
+        "name": "Compare checksums",
+        "func": "msg.verified = await global.get(\"s3copy\").verify(msg.file);\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 900,
+        "y": 170,
+        "wires": [
+            [
+                "log"
+            ]
+        ]
+    },
+    {
+        "id": "on-error",
+        "type": "catch",
+        "z": "s3-copy",
+        "name": "On any error",
+        "scope": [
+            "plan",
+            "copy-single",
+            "copy-multipart",
+            "verify"
+        ],
+        "uncaught": false,
+        "x": 690,
+        "y": 280,
+        "wires": [
+            [
+                "log"
+            ]
+        ]
+    },
+    {
+        "id": "log",
+        "type": "function",
+        "z": "s3-copy",
+        "name": "Write the log",
+        "func": "msg.payload = await global.get(\"s3copy\").finish(msg);\nconst { status, key } = msg.payload;\nnode.status({ fill: status === \"copied\" ? \"green\" : \"red\", shape: \"dot\", text: `${status}: ${key}` });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 880,
+        "y": 240,
+        "wires": [
+            [
+                "show-log"
+            ]
+        ]
+    },
+    {
+        "id": "show-log",
+        "type": "debug",
+        "z": "s3-copy",
+        "name": "Show in sidebar",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 890,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "health-request",
+        "type": "http in",
+        "z": "s3-copy",
+        "name": "GET /health",
+        "url": "/health",
+        "method": "get",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 340,
+        "wires": [
+            [
+                "health"
+            ]
+        ]
+    },
+    {
+        "id": "health",
+        "type": "function",
+        "z": "s3-copy",
+        "name": "Last run worked?",
+        "func": "msg.payload = global.get(\"s3copy\").health();\nmsg.statusCode = msg.payload.ok ? 200 : 503;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 340,
+        "wires": [
+            [
+                "health-answer"
+            ]
+        ]
+    },
+    {
+        "id": "health-answer",
+        "type": "http response",
+        "z": "s3-copy",
+        "name": "Answer",
+        "statusCode": "",
+        "headers": {},
+        "x": 530,
+        "y": 340,
+        "wires": []
+    }
+]

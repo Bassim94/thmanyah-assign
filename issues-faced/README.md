@@ -51,6 +51,16 @@ The main problems met while building each task, and how they were solved.
 | The backend could take minutes to reconnect to the database | The connection library waits longer after each failed attempt | Limited the retries to 5 seconds, so the next request connects at once. It now takes about 2 seconds. |
 | A few items were saved during the crash test without the user getting a reply | The crash came after saving but before the answer was sent | Nothing was lost. A user who tries again could create a duplicate, so this is written down as a known limit. |
 
+## Task 04: S3 copy
+
+| Problem | Cause | Fix |
+|---|---|---|
+| AWS refused to give Node-RED access for 12 hours | The sign-in was already temporary, and AWS then allows only 1 hour (role chaining) | Use one-hour access, renewed with one command and without stopping a running copy |
+| Renewing the access restarted Node-RED | Docker added a new timestamp to the image on every build, so it looked changed | Turned that timestamp off |
+| A tool crashed on an Arabic file name | On Windows, the AWS command line does not print Arabic by default | Set its output to UTF-8, and kept an Arabic name in the tests |
+| A normal checksum could not prove that large files are identical | The S3 ETag changes with the number of parts | Compared the CRC64NVME checksum, which covers the whole file |
+| Testing a file over 5 GB without a long upload | Uploading several gigabytes for every test would take too long | Built the file inside AWS by joining copies of a small one |
+
 ## Short answers
 
 **What was the hardest part?**

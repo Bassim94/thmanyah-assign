@@ -235,17 +235,51 @@ A log cannot replace a lost disk. That needs a backup, and changes made after th
 
 *Task 04*
 
-- Upload lifecycle: create, upload parts, complete or abort: TBD
-- Part size, part count and maximum object size, from current AWS documentation: TBD
-- Choosing a part size for a given file size: TBD
-- Parallelism, retries and resuming: TBD
-- Server-side copy vs download and re-upload: TBD
-- ETags and checksums for multi-part objects: TBD
-- Cleaning up incomplete uploads with a lifecycle rule: TBD
-- Node-RED flow structure and error handling: TBD
-- Structured log fields: TBD
+### How Multi-Part Upload works
 
-**Decision and justification:** TBD
+1. **Create** the upload. S3 returns an upload ID.
+2. **Send the parts** in any order, several at once. Each part gets a number and an ETag.
+3. **Complete** the upload with the list of parts. Only now does the file appear in the bucket.
+4. Or **abort** it, which deletes the parts.
+
+Unfinished parts stay in the bucket, hidden and billed, until someone aborts the upload. A lifecycle rule does it after one day, and Node-RED does it when it starts.
+
+### Limits and part size
+
+- One request can copy up to 5 GB. A Multi-Part Upload can have 10,000 parts of 5 MiB to 5 GiB, which gives 48.8 TiB. Older guides still give the previous limit of 5 TB.
+- **Formula:** part size = the larger of 64 MiB and file size / 10,000, rounded up to a whole MiB.
+- **Small or large parts:** small parts repeat less work after an error but need more requests. Each request costs money and time. 64 MiB is a compromise.
+
+### Copying inside AWS
+
+`UploadPartCopy` tells S3 to read a range of one file and store it as a part of another. The data never leaves AWS. Downloading and uploading again would be limited by the connection of the computer, and AWS charges for data sent out to the internet.
+
+Several parts are copied at the same time. This made the 6.3 GB copy run at 470 to 620 MB per second.
+
+### Is the copy identical?
+
+- **ETag:** for a file sent in one request it is usually the MD5 of the content. For Multi-Part it is a hash of the part hashes followed by the number of parts, so the same file can have two different ETags.
+- **CRC64NVME:** a checksum of the whole file that S3 calculates and stores. It does not depend on the parts, so it can be compared without downloading anything.
+- **Noticing changes:** each copy stores the ETag of its source as metadata. If the source has another ETag, the file is copied again. Comparing only size and date can miss a change.
+
+### Node-RED
+
+- The flow shows the steps, and the code is in normal JavaScript files that can be tested and reviewed in Git.
+- A **Catch** node sends every error to the same log step, so a failure is recorded like a success.
+- Files are handled four at a time, with eight parts each. Without a limit, a thousand new files would start a thousand copies.
+
+### Logs
+
+One JSON object per line can be read by people and by tools such as CloudWatch, Loki or `jq`. The most useful fields are the status, the duration, the speed, the attempt number and the error.
+
+### Likely questions
+
+- **Why not S3 Replication?** It does this job natively and would be the first choice for a permanent copy of a whole bucket. The task asks for a script or Node-RED, which also allows custom rules, checks and logs.
+- **Why poll every minute and not use events?** Polling is simple and also finds files missed while Node-RED was off. S3 events through a queue would react faster and suit buckets with very many files.
+- **Why temporary keys?** A leaked key stops working within the hour. AWS limits it to one hour here because the sign-in itself is temporary (role chaining).
+- **What would improve it?** Continuing a cut-off copy from the last finished part, and running it on a server in AWS.
+
+**Decision and justification:** copy inside AWS with Multi-Part Upload and a part size that grows with the file, compare full checksums, and write one log entry per transfer. This reaches the largest file S3 allows, at the lowest cost.
 
 ## 6. Terraform, Networking, VPN and Ansible
 
