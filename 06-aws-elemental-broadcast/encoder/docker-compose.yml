@@ -1,0 +1,15 @@
+name: thmanyah-encoder
+
+# OBS sends its picture here. FFmpeg turns it into HEVC and sends it on.
+services:
+  encoder:
+    build: .
+    ports:
+      - "127.0.0.1:1935:1935" # Only this PC can connect.
+    cap_add:
+      - SYS_NICE # Lets the encoder use many processor threads.
+    environment:
+      TARGET: ${TARGET:-} # live.py fills this in.
+    volumes:
+      - ../recordings:/recordings
+      - ../secrets:/secrets

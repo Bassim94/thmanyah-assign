@@ -355,10 +355,21 @@ Security groups do the work here, and routing is a second layer: web has no rout
 
 *Task 06*
 
+### The path of the picture
+
+| Step | Format | Why |
+|---|---|---|
+| OBS to FFmpeg | H.264, 25 Mbps, RTMP | Stays inside the PC, so a high bitrate costs nothing |
+| FFmpeg to MediaLive | HEVC, 15 Mbps, SRT | Crosses the internet: small, encrypted and repairable |
+| MediaLive to S3 | HEVC, 15 Mbps, MPEG-TS | The recording |
+
 ### HEVC and bitrate
 
-- HEVC (H.265) vs AVC (H.264): TBD
-- Rate control, GOP length and frame rate: TBD
+- **HEVC (H.265) vs AVC (H.264):** HEVC needs roughly half the bitrate for the same quality, but much more processing power. H.264 plays on almost every device. HEVC support is common in newer ones.
+- **CBR (constant bitrate):** the same bitrate all the time. Easy scenes waste some bits, but the line and the receiver always know what to expect. This suits live contribution. Variable bitrate suits files.
+- **GOP (group of pictures):** the distance between two complete pictures. The pictures between them store only the changes. Here it is 2 seconds. A shorter GOP recovers faster after an error, and a longer one compresses better.
+- **Preset:** how hard the encoder tries. `ultrafast` leaves enough processor time for a live picture, and the extra bitrate makes up for its lower efficiency.
+- **Profile, level and tier:** a promise about what a player must be able to handle. Level 4 in the Main tier allows only 12 Mbps, so 15 Mbps needs level 4.1.
 
 ### Bits per pixel (BPP)
 
@@ -368,23 +379,43 @@ BPP = video bitrate (bits/s) / (width × height × frames per second)
 
 | Resolution | Bitrate | Frame rate | BPP |
 |---|---|---|---|
-| 1920 × 1080 | TBD (minimum 12 Mbps) | TBD | TBD |
+| 1920 × 1080 | 12 Mbps (the minimum) | 30 | 0.193 |
+| 1920 × 1080 | **15 Mbps (chosen)** | 30 | **0.241** |
+| 1920 × 1080 | 15 Mbps | 60 | 0.121 |
+| 3840 × 2160 | 15 Mbps | 30 | 0.060 |
 
-- What the result says about quality for HEVC: TBD
+- **What the result says:** a known rule of thumb for H.264, the Kush Gauge, gives 0.07 for calm video, 0.14 for medium and 0.28 for fast movement. HEVC needs roughly half, so 0.241 is comfortable even for fast movement.
+- **What it does not say:** BPP ignores the content and the quality of the encoder. Two videos with the same BPP can look different.
 
 ### AWS Elemental
 
-- Roles of MediaConnect, MediaLive, MediaPackage and MediaConvert: TBD
-- Contribution protocol and its HEVC support from OBS or vMix: TBD
-- Which service writes the recording to S3: TBD
+| Service | Role |
+|---|---|
+| MediaConnect | Moves live video reliably. It does not encode or record to S3. |
+| **MediaLive** | Receives live video, encodes it and can record it to S3. **Used here.** |
+| MediaPackage | Prepares streams for viewers, with rewind and copy protection |
+| MediaConvert | Converts finished files, not live video |
+
+- **Contribution protocol:** SRT, which carries HEVC, is encrypted and keeps a fixed delay. RTMP is not encrypted, and it waits for every lost packet, so its delay grows on a bad line.
+- **How SRT repairs the line:** the receiver keeps a few seconds in memory and asks for missing packets again. If one arrives after this time, it is lost for good. A longer time is safer but adds delay. The rule is a small multiple of the round trip (about 110 to 160 ms here), plus the longest break to survive.
+- **What was measured:** with 1 second, about 3,200 packets were lost for good. With 4 seconds, up to 4.4 % of the packets were lost each minute and all of them were repaired.
+- **Which service writes the recording:** the Archive output group of MediaLive. The file appears after the channel stops, or every 15 minutes in a longer broadcast.
 
 ### MXF vs MPEG-TS
 
 | Criterion | MXF | MPEG-TS |
 |---|---|---|
-| Typical use | TBD | TBD |
-| HEVC support in the chosen AWS service | TBD | TBD |
-| Behaviour if recording is interrupted | TBD | TBD |
-| Editing workflow support | TBD | TBD |
+| Typical use | Exchange between editing systems and TV archives | Live transmission and recording |
+| HEVC support in the chosen AWS service | None. MediaLive does not write MXF, and MediaConvert writes it only with other formats. | Yes |
+| Behaviour if recording is interrupted | The index may be missing, and the file may need repair | Playable up to the last packet |
+| Editing workflow support | Very good: timecode, many audio tracks and metadata | Basic. Often converted first. |
 
-**Decision and justification:** TBD
+### Likely questions
+
+- **Why is there an encoder between OBS and AWS?** OBS makes HEVC only with the graphics chip, and Dell has switched HEVC off on this laptop. FFmpeg does it on the processor.
+- **Could OBS send H.264 and MediaLive make the HEVC?** Yes, and the recording would still be HEVC. Here the whole path over the internet is HEVC too, which is the safer reading of the task.
+- **Why was the first broadcast jumpy?** The encoder could not unpack 50 Mbps and compress at the same time, so OBS dropped frames. At 25 Mbps it has time for both.
+- **What happens if the script crashes?** It stops the channel in every case it can see: errors, Ctrl+C, or OBS never connecting. If the PC itself switches off, the channel must be stopped with `python live.py stop` or in the AWS console.
+- **What would improve it?** A second encoder and line, a standard channel with two pipelines, an AWS alarm for a channel left on, and a hardware HEVC encoder.
+
+**Decision and justification:** OBS, FFmpeg and SRT into a single-pipeline MediaLive channel that records MPEG-TS. It is the shortest path that gives HEVC from the PC to S3, with a repairable and encrypted line, for about $0.51 for each broadcast of up to 10 minutes.

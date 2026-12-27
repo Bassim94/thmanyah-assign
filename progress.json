@@ -246,7 +246,7 @@
       "id": "06",
       "title": "AWS Elemental Broadcast Pipeline",
       "folder": "06-aws-elemental-broadcast",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "optional": false,
       "notes": "",
@@ -254,42 +254,42 @@
         {
           "id": "06.1",
           "title": "Configure OBS or vMix as the contribution encoder",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "06.2",
           "title": "Deliver the feed to AWS Elemental",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "06.3",
           "title": "Output Full HD 1080p video",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "06.4",
           "title": "Set video bitrate to at least 12 Mbps",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "06.5",
           "title": "Set audio bitrate to 192 kbps",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "06.6",
           "title": "Encode video with HEVC (H.265)",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "06.7",
           "title": "Calculate bits per pixel (BPP) for the selected settings",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "06.8",
           "title": "Record the output to S3 as .mxf or .ts",
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
