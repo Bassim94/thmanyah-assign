@@ -200,7 +200,7 @@
       "id": "05",
       "title": "Terraform and Ansible Infrastructure",
       "folder": "05-terraform-ansible",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "optional": false,
       "notes": "",
@@ -208,37 +208,37 @@
         {
           "id": "05.1",
           "title": "Provision three VPCs with Terraform (Public, Apps, DBs)",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "05.2",
           "title": "Design the subnetting and CIDR plan",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "05.3",
           "title": "Configure routing and connectivity between VPCs",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "05.4",
           "title": "Implement the 3-tier architecture",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "05.5",
           "title": "Restrict traffic between tiers",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "05.6",
           "title": "Provide VPN access to internal servers",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "05.7",
           "title": "Configure servers with Ansible",
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

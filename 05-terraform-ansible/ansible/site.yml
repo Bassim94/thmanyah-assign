@@ -1,0 +1,161 @@
+# Sets up all the servers. It is safe to run again: it changes only what is different.
+
+- name: All servers
+  hosts: all
+  become: true
+  tasks:
+    - name: Name the server after its tier
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    - name: Allow SSH with a key only, and never as root
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-thmanyah.conf
+        content: |
+          PasswordAuthentication no
+          PermitRootLogin no
+        mode: "0600"
+        validate: /usr/sbin/sshd -t -f %s
+      notify: Reload SSH
+  handlers:
+    - name: Reload SSH
+      ansible.builtin.service:
+        name: sshd
+        state: reloaded
+
+- name: Database server
+  hosts: db
+  become: true
+  tasks:
+    - name: Install PostgreSQL
+      ansible.builtin.dnf:
+        name: postgresql17-server
+
+    - name: Create the empty database
+      ansible.builtin.command: postgresql-setup --initdb
+      args:
+        creates: /var/lib/pgsql/data/PG_VERSION
+
+    - name: Listen on the network, not only inside this server
+      ansible.builtin.lineinfile:
+        path: /var/lib/pgsql/data/postgresql.conf
+        regexp: "^#?listen_addresses"
+        line: "listen_addresses = '*'"
+      notify: Restart PostgreSQL
+
+    - name: Let only the app server in, with a password
+      ansible.builtin.lineinfile:
+        path: /var/lib/pgsql/data/pg_hba.conf
+        line: "host thmanyah app {{ hostvars.app.ansible_host }}/32 scram-sha-256"
+      notify: Restart PostgreSQL
+
+    - name: Start PostgreSQL, also after a restart
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+        enabled: true
+
+    - name: Create the user, the database and the table
+      ansible.builtin.command:
+        cmd: runuser -u postgres -- psql -v ON_ERROR_STOP=1
+        chdir: /
+        stdin: |
+          SELECT 'CREATE ROLE app LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app') \gexec
+          ALTER ROLE app PASSWORD '{{ db_password }}';
+          SELECT 'CREATE DATABASE thmanyah OWNER app' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'thmanyah') \gexec
+          \connect thmanyah
+          SET ROLE app;
+          CREATE TABLE IF NOT EXISTS visits (id bigserial PRIMARY KEY, seen_at timestamptz NOT NULL DEFAULT now());
+      register: setup
+      changed_when: "'CREATE DATABASE' in setup.stdout"
+      no_log: true # Keeps the password off the screen.
+  handlers:
+    - name: Restart PostgreSQL
+      ansible.builtin.service:
+        name: postgresql
+        state: restarted
+
+- name: App server
+  hosts: app
+  become: true
+  tasks:
+    - name: Install Python packages
+      ansible.builtin.dnf:
+        name: [python3-flask, python3-psycopg2, python3-waitress]
+
+    - name: Create the app folder
+      ansible.builtin.file:
+        path: /opt/thmanyah
+        state: directory
+        mode: "0755"
+
+    - name: Copy the app
+      ansible.builtin.copy:
+        src: app.py
+        dest: /opt/thmanyah/app.py
+        mode: "0644"
+      notify: Restart the app
+
+    - name: Save the database password, readable by root only
+      ansible.builtin.copy:
+        content: "{{ db_password }}"
+        dest: /opt/thmanyah/db-password
+        mode: "0600"
+      no_log: true
+      notify: Restart the app
+
+    - name: Make the app a service
+      ansible.builtin.template:
+        src: app.service.j2
+        dest: /etc/systemd/system/thmanyah-app.service
+        mode: "0644"
+      notify: Restart the app
+
+    - name: Start the app, also after a restart
+      ansible.builtin.systemd_service:
+        name: thmanyah-app
+        state: started
+        enabled: true
+        daemon_reload: true
+  handlers:
+    - name: Restart the app
+      ansible.builtin.service:
+        name: thmanyah-app
+        state: restarted
+
+- name: Web server
+  hosts: web
+  become: true
+  tasks:
+    - name: Install Nginx
+      ansible.builtin.dnf:
+        name: nginx
+
+    - name: Send visitors to the app
+      ansible.builtin.template:
+        src: web.conf.j2
+        dest: /etc/nginx/conf.d/thmanyah.conf
+        mode: "0644"
+      notify: Reload Nginx
+
+    - name: Start Nginx, also after a restart
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
+- name: Check the whole path
+  hosts: web
+  tasks:
+    - name: Ask web, which asks app, which asks the database
+      ansible.builtin.uri:
+        url: http://localhost/health
+      register: health
+      until: health.status == 200
+      retries: 10
+      delay: 2
