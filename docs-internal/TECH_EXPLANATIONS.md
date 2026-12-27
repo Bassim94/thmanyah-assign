@@ -289,31 +289,67 @@ One JSON object per line can be read by people and by tools such as CloudWatch, 
 
 | VPC | CIDR | Subnets | Internet access |
 |---|---|---|---|
-| Public | TBD | TBD | TBD |
-| Apps | TBD | TBD | TBD |
-| DBs | TBD | TBD | TBD |
+| Public | `10.10.0.0/16` | web in two zones, vpn in one | Yes, through an internet gateway |
+| Apps | `10.20.0.0/16` | app in two zones | None. Packages come through a private S3 endpoint. |
+| DBs | `10.30.0.0/16` | db in two zones | None. Packages come through a private S3 endpoint. |
 
-- VPC peering vs Transit Gateway, including non-transitive peering: TBD
-- Security groups vs network ACLs: TBD
-- Allowed traffic between tiers: TBD
+- **CIDR:** the number after the slash is the size. A `/16` has 65,536 addresses and a `/24` has 256, of which AWS keeps 5. The ranges must not overlap, or the VPCs cannot be connected.
+- **Public or private subnet:** the only difference is the route table. A subnet is public when it has a route to an internet gateway.
+
+### Connecting the VPCs
+
+| | VPC peering | Transit Gateway |
+|---|---|---|
+| Shape | One connection for each pair | One hub for all |
+| Price per hour | None | $0.06 for each VPC |
+| Data | $0.01 per GB in each direction between zones, free inside a zone | An extra price per GB |
+| Fits | A few VPCs | Many VPCs |
+
+Peering is **not transitive**: if A is connected to B and B to C, A still cannot reach C. Every pair needs its own connection, and both sides need routes.
+
+### Restricting traffic
+
+| | Security group | Network ACL |
+|---|---|---|
+| Protects | A server | A whole subnet |
+| Answers to allowed traffic | Allowed automatically (stateful) | Need their own rule (stateless) |
+| Rules | Allow only | Allow and deny, in order |
+| Can name another group | Yes, also in a connected VPC | No, only addresses |
+
+Security groups do the work here, and routing is a second layer: web has no route to the database network at all. The network ACLs stay at their default, because a second list of the same rules adds errors more easily than safety.
 
 ### VPN
 
 | Criterion | WireGuard | OpenVPN |
 |---|---|---|
-| Transport and ports | TBD | TBD |
-| Key and user management | TBD | TBD |
-| Performance | TBD | TBD |
+| Transport and ports | UDP only, one port | UDP or TCP. TCP 443 passes strict firewalls. |
+| Key and user management | One key pair for each device, no user accounts | Certificates, and also user names and passwords |
+| Performance | Fast, part of the Linux kernel | Usually slower, because it traditionally runs outside the kernel |
+| Unknown visitors | No answer at all | Depends on the settings |
 
-- Routing VPN clients to the private VPCs: TBD
+- **Routing:** the client sends only the three VPC ranges through the VPN (split tunnel). Normal internet traffic does not pass through AWS.
+- **Masquerading:** peering drops traffic from addresses outside the VPC, such as `10.99.0.2`. The VPN server puts its own address on this traffic. The price is that server logs show the VPN server and not the person.
+- **Keys:** each side keeps its private key and gives away only the public one.
 
 ### Terraform and Ansible
 
-- Provisioning vs configuration responsibilities: TBD
-- Remote state, locking and secrets in state: TBD
-- Inventory generation, roles and idempotency: TBD
+- **Terraform** describes what exists in AWS: networks, servers and rules. **Ansible** describes what is inside a server: packages, files and services.
+- **State:** Terraform keeps a list of what it created. Here it is a local file, ignored by Git. A team would keep it in S3 with locking, so two people cannot change it at once.
+- **Secrets in state:** normally everything Terraform handles is written to the state in plain text. The VPN key uses a write-only field (`value_wo`), which is sent to AWS and never saved.
+- **Idempotency:** running Ansible again changes only what is different. A second run with `changed=0` proves it.
+- **Handlers:** a service restarts only if its settings changed.
+- **No agent:** Ansible needs only SSH and Python on the servers.
 
-**Decision and justification:** TBD
+### Likely questions
+
+- **Why three VPCs and not three subnets?** The task asks for it. It is also a stronger wall: a wrong rule inside one VPC cannot open a path to another without a route.
+- **How do servers without internet install software?** Amazon Linux keeps its packages in S3, and a free S3 endpoint gives a private path to it. For other sources, a NAT gateway or a private mirror is needed.
+- **Why not AWS Client VPN?** It is managed and supports company sign-in, and would suit a team. For one administrator it costs about ten times more.
+- **Why is there no SSH from the internet?** Open SSH ports are attacked all the time. WireGuard does not answer unknown visitors, so there is nothing to attack or even find.
+- **Why no Ansible roles?** Roles help when several projects share the same setup. Here each part is used once, and one file is easier to read.
+- **What would improve it?** A load balancer and a second server for each tier, a managed database with a standby copy, HTTPS with a domain name, and Terraform state in S3.
+
+**Decision and justification:** three VPCs joined by peering, security groups that name each tier, and WireGuard as the only way in. This follows the 3-tier model at about $0.05 per hour, without the hourly price of a Transit Gateway, NAT gateway or Client VPN.
 
 ## 7. Broadcast Pipeline
 

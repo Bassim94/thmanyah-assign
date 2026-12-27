@@ -61,6 +61,18 @@ The main problems met while building each task, and how they were solved.
 | A normal checksum could not prove that large files are identical | The S3 ETag changes with the number of parts | Compared the CRC64NVME checksum, which covers the whole file |
 | Testing a file over 5 GB without a long upload | Uploading several gigabytes for every test would take too long | Built the file inside AWS by joining copies of a small one |
 
+## Task 05: Terraform and Ansible
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The VPN seemed broken: data went out and nothing came back | The new server was still installing WireGuard, which takes about 3 minutes | Read the server's start-up log in AWS, saw it was still working, and documented the wait |
+| The setup finished, but the website check got "404 Not Found" | Nginx's own default page still answered on the IPv6 address | Made our site the default there too. The check goes through all three servers, so it caught this before any visitor did. |
+| Building the tools container failed | The Ansible Galaxy download site was down (error 503) | Removed the need for it and used only the modules that come with Ansible |
+| No admin rights on the PC to install a VPN | WireGuard for Windows needs them | Put the VPN and Ansible in a Docker container |
+| The app and database servers need software but have no internet | They are private on purpose | A free private path to S3, where Amazon Linux keeps its packages |
+| Scripts written on Windows do not run on Linux | Windows ends each line with an extra character | Noticed before the first run. The extra characters are now removed automatically. |
+| The app saved data but never read it back | The brief asks for both, and the first version showed only the new visit | Compared the work with the brief again, and added the latest visits to the page |
+
 ## Short answers
 
 **What was the hardest part?**
