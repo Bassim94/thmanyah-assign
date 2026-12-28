@@ -55,7 +55,7 @@ Terraform creates everything in AWS. Ansible, working through the VPN, sets up w
 | Apps, `10.20.0.0/16` | app `10.20.1.0/24` and `10.20.2.0/24` | a, b | None |
 | DBs, `10.30.0.0/16` | db `10.30.1.0/24` and `10.30.2.0/24` | a, b | None |
 
-The ranges do not overlap, because connected VPCs must have different addresses. The second digit shows the VPC and the third shows the tier and zone, with space for more. The subnets in zone b are ready for a second server in each tier.
+The ranges do not overlap, because connected VPCs must have different addresses. The second number shows the VPC and the third shows the tier and zone, with space for more. The subnets in zone b are ready for a second server in each tier.
 
 Each tier has its own route table. There is no route from web to the database network. The VPCs are joined by three peering connections, which have no hourly price. A Transit Gateway would cost $0.06 per hour for each VPC and is worth it with many networks, not with three.
 

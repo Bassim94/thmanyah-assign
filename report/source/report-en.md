@@ -4,7 +4,8 @@
 <p class="subtitle">Storage, containers, databases, file movement, infrastructure as code and live broadcast</p>
 <p class="author">Bassim Alamer</p>
 <p class="meta">December 2026</p>
-<p class="meta">Code: github.com/Bassim94/thmanyah-assign</p>
+<p class="meta">Code: <a href="https://github.com/Bassim94/thmanyah-assign">github.com/Bassim94/thmanyah-assign</a></p>
+<p class="meta">Demo video: <a href="https://github.com/Bassim94/thmanyah-assign/tree/main/report/demo-video">10 minutes, in Arabic, in the folder report/demo-video</a></p>
 </div>
 
 <!-- toc -->
@@ -1241,6 +1242,6 @@ Everything on AWS was deleted after the tests, and can be created again from the
 | `05-terraform-ansible` | Networks, servers, VPN, the playbook and tests |
 | `06-aws-elemental-broadcast` | The encoder, the MediaLive channel and `live.py` |
 | `issues-faced` | The main problems of each task, with causes and solutions |
-| `report` | This report and all screenshots |
+| `report` | This report, all screenshots and the demo video in Arabic |
 
 Each task folder has a `README.md` with its requirements, commands and evidence. The full output of the tests is in `report/screenshots`, in the files that end with `-tests.png`.

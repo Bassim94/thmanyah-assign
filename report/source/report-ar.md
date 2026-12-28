@@ -4,7 +4,8 @@
 <p class="subtitle">التخزين، والحاويات، وقواعد البيانات، ونقل الملفات، والبنية التحتية ككود، والبث المباشر</p>
 <p class="author">باسم العامر</p>
 <p class="meta">ديسمبر <bdi>2026</bdi></p>
-<p class="meta">مستودع الكود: <bdi dir="ltr">github.com/Bassim94/thmanyah-assign</bdi></p>
+<p class="meta">مستودع الكود: <a href="https://github.com/Bassim94/thmanyah-assign"><bdi dir="ltr">github.com/Bassim94/thmanyah-assign</bdi></a></p>
+<p class="meta">فيديو العرض: <a href="https://github.com/Bassim94/thmanyah-assign/tree/main/report/demo-video"><bdi>10</bdi> دقائق بالعربية، في المجلد <bdi dir="ltr">report/demo-video</bdi></a></p>
 </div>
 
 <!-- toc -->
@@ -1278,6 +1279,6 @@ terraform destroy
 | `05-terraform-ansible` | الشبكات، والخوادم، وVPN، وملف Ansible، والاختبارات |
 | `06-aws-elemental-broadcast` | المُرمّز، وقناة MediaLive، وبرنامج `live.py` |
 | `issues-faced` | أهم المشكلات في كل مهمة، وأسبابها، وحلولها |
-| `report` | هذا التقرير وكل الصور |
+| `report` | هذا التقرير، وكل الصور، وفيديو العرض بالعربية |
 
 في مجلد كل مهمة ملف `README.md` فيه المتطلبات والأوامر والأدلة. ومخرجات الاختبارات كاملة في المجلد `report/screenshots`، في الملفات التي تنتهي بـ `-tests.png`.
