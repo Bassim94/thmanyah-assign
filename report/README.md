@@ -12,7 +12,7 @@ The final report covers all six tasks: the steps, the reasons, diagrams, evidenc
 | `screenshots/` | Evidence for each task, named `<task>-<description>.png` |
 | `source/` | The text of both reports in Markdown, and the page style |
 | `build.py` | Builds both PDFs from `source/` and `screenshots/` |
-| `demo-video/` | Outline of the demo video |
+| [`demo-video/`](demo-video/) | The demo video in Arabic, with its contents |
 
 ## Build the PDFs
 

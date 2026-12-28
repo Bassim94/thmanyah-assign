@@ -12,9 +12,9 @@ The full report covers every task: the steps, the reasons, diagrams, evidence, a
 ## Progress
 
 <!-- PROGRESS:START -->
-**Overall:** `██████████████████░░` **93%** (45 of 48 requirements done)
+**Overall:** `████████████████████` **100%** (48 of 48 requirements done)
 
-**Demo video:** TBD
+**Demo video:** [Watch the demo](https://github.com/Bassim94/thmanyah-assign/blob/main/report/demo-video/Demo-Arabic.mp4)
 
 | Task | Status | Priority | Requirements done |
 |---|---|---|---|
@@ -24,7 +24,7 @@ The full report covers every task: the steps, the reasons, diagrams, evidence, a
 | [04 - S3 Bucket Sync with Node-RED](04-s3-nodered-sync/) | 🟢 Done | Medium | 6 / 6 |
 | [05 - Terraform and Ansible Infrastructure](05-terraform-ansible/) | 🟢 Done | High | 7 / 7 |
 | [06 - AWS Elemental Broadcast Pipeline](06-aws-elemental-broadcast/) | 🟢 Done | High | 8 / 8 |
-| [07 - Demo Video](report/demo-video/) (optional) | 🔵 In Progress | Medium | 0 / 3 |
+| [07 - Demo Video](report/demo-video/) (optional) | 🟢 Done | Medium | 3 / 3 |
 <!-- PROGRESS:END -->
 
 Status lives in [`progress.json`](progress.json). The block above is generated from it; do not edit it by hand.
@@ -57,7 +57,7 @@ The AWS parts were deleted after testing to avoid costs. Tasks 01, 04, 05 and 06
 
 ## Demo Video
 
-The link and status appear under [Progress](#progress). Recording notes are in [`report/demo-video/`](report/demo-video/).
+A 10-minute walkthrough of the six tasks in Arabic, with the explanation written on the screen: [`report/demo-video/`](report/demo-video/). It includes a real run of the failure tests of Task 02 and of the restore in Task 03.
 
 ## Directory Map
 
@@ -71,7 +71,7 @@ The link and status appear under [Progress](#progress). Recording notes are in [
 | [`06-aws-elemental-broadcast/`](06-aws-elemental-broadcast/) | OBS/vMix to AWS Elemental, recorded to S3 |
 | [`dashboard/`](dashboard/) | Progress dashboard |
 | [`issues-faced/`](issues-faced/) | Main problems met in each task and how they were solved |
-| [`report/`](report/) | Final report in Arabic and English, its source, screenshots and demo video notes |
+| [`report/`](report/) | Final report in Arabic and English, its source, the screenshots and the demo video |
 | [`scripts/`](scripts/) | Progress sync and validation |
 
 ## Dashboard

@@ -1,6 +1,6 @@
 {
   "project": "thmanyah-assign",
-  "demo_video_url": "",
+  "demo_video_url": "https://github.com/Bassim94/thmanyah-assign/blob/main/report/demo-video/Demo-Arabic.mp4",
   "tasks": [
     {
       "id": "01",
@@ -297,7 +297,7 @@
       "id": "07",
       "title": "Demo Video",
       "folder": "report/demo-video",
-      "status": "in_progress",
+      "status": "done",
       "priority": "medium",
       "optional": true,
       "notes": "",
@@ -305,17 +305,17 @@
         {
           "id": "07.1",
           "title": "Prepare the recording outline",
-          "status": "in_progress"
+          "status": "done"
         },
         {
           "id": "07.2",
           "title": "Record the walkthrough of the completed tasks",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "07.3",
           "title": "Publish the video and add its link to progress.json",
-          "status": "todo"
+          "status": "done"
         }
       ]
     }
