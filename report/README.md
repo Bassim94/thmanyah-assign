@@ -1,19 +1,26 @@
 # Report
 
-Drafts and supporting material for the final report.
+The final report covers all six tasks: the steps, the reasons, diagrams, evidence, problems and next steps.
+
+| File | Language |
+|---|---|
+| [`Report-Arabic.pdf`](Report-Arabic.pdf) | Arabic |
+| [`Report-English.pdf`](Report-English.pdf) | English, with the same content |
 
 | Path | Contents |
 |---|---|
 | `screenshots/` | Evidence for each task, named `<task>-<description>.png` |
-| `diagrams/` | Architecture diagrams and their source files |
-| `demo-video/` | Demo video checklist and publishing notes |
+| `source/` | The text of both reports in Markdown, and the page style |
+| `build.py` | Builds both PDFs from `source/` and `screenshots/` |
+| `demo-video/` | Outline of the demo video |
 
-## Outline
+## Build the PDFs
 
-1. Summary
-2. Architecture
-3. Tasks 01 to 06: approach, implementation, validation and evidence
-4. Security considerations
-5. Limitations and possible improvements
+Requires Python 3.9 or later, Microsoft Edge or Google Chrome, and an internet connection for the diagrams.
+
+```bash
+pip install markdown-it-py pypdf
+python build.py
+```
 
 Check screenshots for credentials, account IDs and IP addresses before committing them.

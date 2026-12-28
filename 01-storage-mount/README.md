@@ -63,10 +63,10 @@ Each server checks its own connection every 15 seconds by reading and writing th
 
 | Alert | Condition | Severity |
 |---|---|---|
-| `ServiceLevelAtRisk` | Budget used 14.4 times too fast over 1 hour and 5 minutes | Critical |
-| `ServiceLevelDegrading` | Budget used 6 times too fast over 6 hours and 30 minutes, for 15 min | Warning |
+| `ServiceLevelAtRisk` | Budget used 14.4 times too fast, both in the last hour and in the last 5 min | Critical |
+| `ServiceLevelDegrading` | Budget used 6 times too fast, both in the last 6 hours and in the last 30 min, for 15 min | Warning |
 | `StorageMountDown` | Connection does not answer for 30 s | Critical |
-| `StorageMountCheckStale` | No check result for 2 minutes | Critical |
+| `StorageMountCheckStale` | No check result for 3 min | Critical |
 | `StorageServerDown` | Windows metrics unreachable for 1 min | Critical |
 | `StorageMountNotWritable` | Readable but not writable for 1 min | Warning |
 | `StorageMountSlow` | Check takes over 1 s, for 5 min | Warning |

@@ -297,15 +297,15 @@
       "id": "07",
       "title": "Demo Video",
       "folder": "report/demo-video",
-      "status": "todo",
+      "status": "in_progress",
       "priority": "medium",
-      "optional": false,
+      "optional": true,
       "notes": "",
       "subtasks": [
         {
           "id": "07.1",
           "title": "Prepare the recording outline",
-          "status": "todo"
+          "status": "in_progress"
         },
         {
           "id": "07.2",
