@@ -123,7 +123,7 @@
       "id": "03",
       "title": "MSSQL Setup, Backup and Restore",
       "folder": "03-mssql-optional",
-      "status": "todo",
+      "status": "done",
       "priority": "low",
       "optional": true,
       "notes": "",
@@ -131,27 +131,27 @@
         {
           "id": "03.1",
           "title": "Set up the MSSQL instance",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "03.2",
           "title": "Create the database and tables",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "03.3",
           "title": "Insert sample data",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "03.4",
           "title": "Automate database backups",
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "03.5",
           "title": "Restore a backup and verify data integrity",
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
