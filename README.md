@@ -99,4 +99,4 @@ Pushing a change to `progress.json` also refreshes the progress block through Gi
 
 ## Configuration
 
-Copy `.env.example` to `.env` and fill in local values. Never commit `.env`, keys, state files or `*.tfvars`.
+No values have to be filled in by hand. Each task creates its own settings and random passwords, and [`.env.example`](.env.example) shows where they are kept. Never commit `.env`, keys, state files or `*.tfvars`.
