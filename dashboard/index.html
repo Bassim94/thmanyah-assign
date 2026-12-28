@@ -56,7 +56,7 @@
 
   <div id="error" role="alert" hidden>
     <p><strong>Could not load progress.json.</strong> <span id="reason"></span></p>
-    <p>Run <code>python3 -m http.server 8000</code> in the repository root and open
+    <p>Run <code>python3 -m http.server 8000 --bind 127.0.0.1</code> in the repository root and open
       <a href="http://localhost:8000/dashboard/">localhost:8000/dashboard</a>, or choose the file here:</p>
     <input type="file" id="file" accept=".json" aria-label="Choose progress.json">
   </div>

@@ -76,13 +76,13 @@ The link and status appear under [Progress](#progress). Recording notes are in [
 
 ## Dashboard
 
-Browsers block local file reads from pages opened directly, so serve the repository root:
+Browsers block local file reads from pages opened directly, so run a small web server in the repository root:
 
 ```bash
-python3 -m http.server 8000
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Then open <http://localhost:8000/dashboard/>.
+Then open <http://localhost:8000/dashboard/>. If it answers "404", the server was started in another folder. `--bind 127.0.0.1` keeps other computers out, because the folder can also hold local `.env` files and secrets.
 
 ## Updating Progress
 
