@@ -2,6 +2,7 @@
 <p class="kicker">تقرير شامل</p>
 <p class="title">تكليف مهندس بنية تحتية – البث</p>
 <p class="subtitle">التخزين، والحاويات، وقواعد البيانات، ونقل الملفات، والبنية التحتية ككود، والبث المباشر</p>
+<p class="author">باسم العامر</p>
 <p class="meta">ديسمبر <bdi>2026</bdi></p>
 <p class="meta">مستودع الكود: <bdi dir="ltr">github.com/Bassim94/thmanyah-assign</bdi></p>
 </div>
