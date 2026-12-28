@@ -2,6 +2,7 @@
 <p class="kicker">Technical report</p>
 <p class="title">Infrastructure and Broadcast Engineer Assignment</p>
 <p class="subtitle">Storage, containers, databases, file movement, infrastructure as code and live broadcast</p>
+<p class="author">Bassim Alamer</p>
 <p class="meta">December 2026</p>
 <p class="meta">Code: github.com/Bassim94/thmanyah-assign</p>
 </div>

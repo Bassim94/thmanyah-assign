@@ -15,6 +15,7 @@ body { margin: 0; font: 10.5pt/1.5 "Segoe UI", sans-serif; color: #1c2428; }
 .cover .kicker { color: var(--accent); font-size: 13pt; font-weight: 600; }
 .cover .title { font-size: 30pt; font-weight: 700; line-height: 1.25; }
 .cover .subtitle { font-size: 14pt; color: #445; margin-bottom: 22mm; }
+.cover .author { font-size: 15pt; font-weight: 600; margin-bottom: 2mm; }
 .cover .meta { font-size: 11pt; color: #445; margin-bottom: 1mm; }
 
 nav { break-before: page; }
