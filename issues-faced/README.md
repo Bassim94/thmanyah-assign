@@ -51,6 +51,14 @@ The main problems met while building each task, and how they were solved.
 | The backend could take minutes to reconnect to the database | The connection library waits longer after each failed attempt | Limited the retries to 5 seconds, so the next request connects at once. It now takes about 2 seconds. |
 | A few items were saved during the crash test without the user getting a reply | The crash came after saving but before the answer was sent | Nothing was lost. A user who tries again could create a duplicate, so this is written down as a known limit. |
 
+## Task 03: SQL Server
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The first restore finished without an error, but the table was still empty | The chosen moment was in the future, so the restore repeated the delete as well | Found the time of the delete in the log backup and restored to just before it. The script now refuses a future time, and the test prints the exact command to use. |
+| One restore stopped with an error and left the database closed | The script chose the full backup by its start time, but that backup was not finished at the chosen moment | It now uses the finish time, checks the file before changing anything, and stops at the first error |
+| The nightly backup is missed when the computer is off at 02:00 | SQL Server Agent does not catch up on missed jobs | A full backup also runs each time the server starts |
+
 ## Task 04: S3 copy
 
 | Problem | Cause | Fix |

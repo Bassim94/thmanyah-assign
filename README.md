@@ -5,7 +5,7 @@ Infrastructure and broadcast engineering assignment covering cross-platform stor
 ## Progress
 
 <!-- PROGRESS:START -->
-**Overall:** `████████████████░░░░` **83%** (40 of 48 requirements done)
+**Overall:** `██████████████████░░` **93%** (45 of 48 requirements done)
 
 **Demo video:** TBD
 
@@ -13,7 +13,7 @@ Infrastructure and broadcast engineering assignment covering cross-platform stor
 |---|---|---|---|
 | [01 - Windows ↔ Linux Storage Mount](01-storage-mount/) | 🟢 Done | High | 10 / 10 |
 | [02 - Multi-Container Docker Stack](02-docker-stack/) | 🟢 Done | High | 9 / 9 |
-| [03 - MSSQL Setup, Backup and Restore](03-mssql-optional/) (optional) | ⚪ To Do | Low | 0 / 5 |
+| [03 - MSSQL Setup, Backup and Restore](03-mssql-optional/) (optional) | 🟢 Done | Low | 5 / 5 |
 | [04 - S3 Bucket Sync with Node-RED](04-s3-nodered-sync/) | 🟢 Done | Medium | 6 / 6 |
 | [05 - Terraform and Ansible Infrastructure](05-terraform-ansible/) | 🟢 Done | High | 7 / 7 |
 | [06 - AWS Elemental Broadcast Pipeline](06-aws-elemental-broadcast/) | 🟢 Done | High | 8 / 8 |

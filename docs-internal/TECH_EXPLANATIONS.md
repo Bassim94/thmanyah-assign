@@ -222,14 +222,50 @@ A log cannot replace a lost disk. That needs a backup, and changes made after th
 
 *Task 03, optional*
 
-- Recovery models: simple, full and bulk-logged: TBD
-- Full, differential and log backups: TBD
-- RPO (acceptable data loss) and RTO (acceptable recovery time): TBD
-- Scheduling and retention: TBD
-- `RESTORE VERIFYONLY` vs a real test restore: TBD
-- Integrity checks with `DBCC CHECKDB`: TBD
+### Recovery models
 
-**Decision and justification:** TBD
+| Model | What the log keeps | Can return to |
+|---|---|---|
+| Simple | Only what is needed right now | The moment of a full or differential backup |
+| **Full (used here)** | Every change, until a log backup saves it | Any moment |
+| Bulk-logged | Like full, but large imports are recorded briefly | Any moment, except during such an import |
+
+In the full model, log backups are a must. Without them the log file grows until the disk is full.
+
+### Types of backup
+
+| Type | Contents | Used here |
+|---|---|---|
+| Full | The whole database | Every night |
+| Differential | Everything changed since the last full backup | No. It saves time with large databases, and this one is small. |
+| Log | Every change since the last log backup | Every 5 minutes |
+
+A restore needs one full backup and **every** log backup after it, in order. This is the log chain. One missing file ends it.
+
+### RPO and RTO
+
+- **RPO** is how much data may be lost. Here it is 5 minutes if the whole server is lost, because that is the time between log backups.
+- **RTO** is how long the recovery may take. This small database returns in seconds. A large one can take hours, so the time must be measured with real data.
+
+### Is the backup good?
+
+| Check | Proves |
+|---|---|
+| `WITH CHECKSUM` | Damage is noticed while writing and reading |
+| `RESTORE VERIFYONLY` | The file is complete and readable. It does not prove that the data inside is correct. |
+| `DBCC CHECKDB` | The structure of the database is sound |
+| **A real restore** | The only full proof |
+
+### Likely questions
+
+- **Why did you save the log before the restore?** This is the tail-log backup. It holds the changes made after the last automatic backup. Without it they would be lost.
+- **Why a full backup after a restore?** A restore to an earlier moment starts a new history. A new full backup gives it a clean starting point.
+- **What happens if someone picks the wrong time?** The restore can be repeated with another time, because the backup files are not changed. This happened in the first test.
+- **Why compare a checksum and not only the rows?** 10,000 rows could be the wrong 10,000 rows.
+- **Why not a managed database such as Amazon RDS?** RDS does the backups and point-in-time restore by itself, and suits production. Here the work had to be visible, and Docker costs nothing.
+- **What would improve it?** Copies outside the computer, encryption, an alert when a job fails, and a separate account for each application.
+
+**Decision and justification:** SQL Server 2022 in Docker with the full recovery model, nightly full backups and log backups every 5 minutes. It costs nothing, needs no administrator rights, and can return to any moment since the oldest full backup kept.
 
 ## 5. S3 Multi-Part Upload and Node-RED
 

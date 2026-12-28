@@ -1,0 +1,32 @@
+name: thmanyah-sql
+
+# Microsoft SQL Server on this PC. The Developer edition is free for tests.
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
+    restart: always
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_AGENT_ENABLED: "true" # The part of SQL Server that runs jobs on a schedule.
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?create the .env file first}
+      TZ: Asia/Riyadh
+      # So that sqlcmd needs no user name and password every time.
+      SQLCMDUSER: sa
+      SQLCMDPASSWORD: ${MSSQL_SA_PASSWORD}
+      PATH: /opt/mssql-tools18/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    volumes:
+      - data:/var/opt/mssql # The database.
+      - ./backups:/backups # The backups, in a normal folder outside the database.
+      - ./sql:/sql:ro
+    healthcheck:
+      test: ["CMD", "sqlcmd", "-C", "-b", "-Q", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    mem_limit: 3g
+
+volumes:
+  data:
