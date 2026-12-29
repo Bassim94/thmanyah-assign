@@ -1,8 +1,8 @@
 # Demo Video
 
-[`Demo-Arabic.mp4`](Demo-Arabic.mp4) is a 10-minute walkthrough of the six tasks in Arabic, in Full HD. The explanation is written on the screen and there is no voice. The only sound is the original sound of the broadcast recording, at 8:46.
+[`Demo-Arabic.mp4`](Demo-Arabic.mp4) is a 5-minute walkthrough of the six tasks in Arabic, in Full HD. The explanation is written on the screen and there is no voice. The only sound is the original sound of the broadcast recording, at 4:23.
 
-If the page does not play the video, use its download button.
+GitHub does not play videos on its pages: [download the video](https://github.com/Bassim94/thmanyah-assign/raw/main/report/demo-video/Demo-Arabic.mp4) and open it.
 
 ## Checklist
 
@@ -14,21 +14,21 @@ If the page does not play the video, use its download button.
 
 | Time | Part | On the screen |
 |---|---|---|
-| 0:00 | Opening | The six tasks with their main results, and the architecture |
-| 0:30 | Task 01, storage | Both connections, the alerts firing, then recovered |
-| 1:45 | Task 02, Docker | Diagram, limits and health, then the `crash` and `database-down` tests |
-| 3:45 | Task 03, SQL Server | The tables, the backups, all plays deleted, then restored |
-| 5:15 | Task 04, S3 copy | Diagram, Node-RED flow, the log with a 6.3 GB file, test results |
-| 6:15 | Task 05, Terraform and Ansible | Diagram, networks, website, VPN and Ansible, test results |
-| 7:30 | Task 06, broadcast | Diagram and measurements, BPP, OBS and MediaLive, then a part of the recording from S3 |
-| 9:00 | Problems and closing | The main problems and the lesson from them |
+| 0:00 | Opening | The six tasks with their main results |
+| 0:15 | Task 01, storage | Both connections, the alerts firing, then recovered |
+| 0:55 | Task 02, Docker | Diagram, limits and health, then the `crash` and `database-down` tests |
+| 2:04 | Task 03, SQL Server | The tables, the backups, all plays deleted, then restored |
+| 2:44 | Task 04, S3 copy | Diagram, Node-RED flow, the log with a 6.3 GB file |
+| 3:13 | Task 05, Terraform and Ansible | Diagram, subnets, website, VPN and Ansible |
+| 3:51 | Task 06, broadcast | Diagram and measurements, BPP, OBS and MediaLive, then a part of the recording from S3 |
+| 4:32 | Problems and closing | The main problems and the lesson from them |
 
 The label at the bottom left shows which requirement of the assignment is on the screen.
 
 ## How it was made
 
 - **Tasks 02 and 03** were run again for the video on 28 December 2026. The output, its timing and the pictures of the application come from that run. Only the typing of the commands is drawn.
-- **Tasks 01, 04, 05 and 06** ran on AWS and were deleted after testing to save cost. The video shows the evidence saved during their tests, which is also in the [report](../).
+- **Tasks 01, 04, 05 and 06** ran on AWS and were deleted after testing to save cost. The video shows a part of the broadcast recording, and the screenshots taken during the tests, some of them enlarged. The screenshots are also in the [report](../).
 
 To repeat the tests from the video, start both applications (`python stack.py up` in `02-docker-stack`, and `docker compose up -d --wait` in `03-mssql-optional`), then run:
 

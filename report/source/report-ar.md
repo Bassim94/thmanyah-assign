@@ -5,7 +5,7 @@
 <p class="author">باسم العامر</p>
 <p class="meta">ديسمبر <bdi>2026</bdi></p>
 <p class="meta">مستودع الكود: <a href="https://github.com/Bassim94/thmanyah-assign"><bdi dir="ltr">github.com/Bassim94/thmanyah-assign</bdi></a></p>
-<p class="meta">فيديو العرض: <a href="https://github.com/Bassim94/thmanyah-assign/tree/main/report/demo-video"><bdi>10</bdi> دقائق بالعربية، في المجلد <bdi dir="ltr">report/demo-video</bdi></a></p>
+<p class="meta">فيديو العرض: <a href="https://github.com/Bassim94/thmanyah-assign/tree/main/report/demo-video"><bdi>5</bdi> دقائق بالعربية، في المجلد <bdi dir="ltr">report/demo-video</bdi></a></p>
 </div>
 
 <!-- toc -->

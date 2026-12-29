@@ -5,7 +5,7 @@
 <p class="author">Bassim Alamer</p>
 <p class="meta">December 2026</p>
 <p class="meta">Code: <a href="https://github.com/Bassim94/thmanyah-assign">github.com/Bassim94/thmanyah-assign</a></p>
-<p class="meta">Demo video: <a href="https://github.com/Bassim94/thmanyah-assign/tree/main/report/demo-video">10 minutes, in Arabic, in the folder report/demo-video</a></p>
+<p class="meta">Demo video: <a href="https://github.com/Bassim94/thmanyah-assign/tree/main/report/demo-video">5 minutes, in Arabic, in the folder report/demo-video</a></p>
 </div>
 
 <!-- toc -->
