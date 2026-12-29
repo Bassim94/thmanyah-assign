@@ -14,7 +14,7 @@ The full report covers every task: the steps, the reasons, diagrams, evidence, a
 <!-- PROGRESS:START -->
 **Overall:** `████████████████████` **100%** (48 of 48 requirements done)
 
-**Demo video:** [Watch the demo](https://github.com/Bassim94/thmanyah-assign/blob/main/report/demo-video/Demo-Arabic.mp4)
+**Demo video:** [Watch the demo](https://github.com/Bassim94/thmanyah-assign/raw/main/report/demo-video/Demo-Arabic.mp4)
 
 | Task | Status | Priority | Requirements done |
 |---|---|---|---|
@@ -57,7 +57,7 @@ The AWS parts were deleted after testing to avoid costs. Tasks 01, 04, 05 and 06
 
 ## Demo Video
 
-A 10-minute walkthrough of the six tasks in Arabic, with the explanation written on the screen: [`report/demo-video/`](report/demo-video/). It includes a real run of the failure tests of Task 02 and of the restore in Task 03.
+A 5-minute walkthrough of the six tasks in Arabic, with the explanation written on the screen: [`report/demo-video/`](report/demo-video/). It includes a real run of the failure tests of Task 02 and of the restore in Task 03.
 
 ## Directory Map
 
